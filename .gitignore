@@ -1,0 +1,12 @@
+# Godot 4+ ignores
+.godot/
+*.import.tmp
+
+# Visual Studio / IDE
+.vs/
+*.user
+*.suo
+
+# OS
+Thumbs.db
+.DS_Store
