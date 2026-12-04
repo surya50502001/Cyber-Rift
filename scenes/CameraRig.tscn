@@ -17,3 +17,4 @@ spring_length = 5.0
 [node name="Camera3D" type="Camera3D" parent="YawPivot/PitchPivot/SpringArm3D"]
 current = true
 fov = 70.0
+

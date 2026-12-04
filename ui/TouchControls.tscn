@@ -1,0 +1,145 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://ui/TouchControls.gd" id="1_touch"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_cyan"]
+bg_color = Color(0.04, 0.08, 0.18, 0.72)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.0, 0.9, 1.0, 0.9)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+shadow_color = Color(0.0, 0.85, 1.0, 0.32)
+shadow_size = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_purple"]
+bg_color = Color(0.09, 0.05, 0.2, 0.76)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.72, 0.3, 1.0, 0.95)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+shadow_color = Color(0.72, 0.3, 1.0, 0.38)
+shadow_size = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_yellow"]
+bg_color = Color(0.12, 0.1, 0.04, 0.72)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1.0, 0.85, 0.25, 0.9)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+shadow_color = Color(1.0, 0.85, 0.25, 0.3)
+shadow_size = 6
+
+[node name="TouchControls" type="CanvasLayer"]
+layer = 2
+script = ExtResource("1_touch")
+
+[node name="SafeArea" type="MarginContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 20
+
+[node name="BottomRight" type="Control" parent="SafeArea"]
+custom_minimum_size = Vector2(236, 152)
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 8
+mouse_filter = 2
+
+[node name="ActionCluster" type="VBoxContainer" parent="SafeArea/BottomRight"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -236.0
+offset_top = -152.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 12
+alignment = 2
+
+[node name="TopRow" type="HBoxContainer" parent="SafeArea/BottomRight/ActionCluster"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 14
+alignment = 2
+
+[node name="BtnSprint" type="Button" parent="SafeArea/BottomRight/ActionCluster/TopRow"]
+custom_minimum_size = Vector2(58, 58)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_cyan")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_cyan")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_cyan")
+text = "Sprint"
+
+[node name="BtnJump" type="Button" parent="SafeArea/BottomRight/ActionCluster/TopRow"]
+custom_minimum_size = Vector2(58, 58)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_cyan")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_cyan")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_cyan")
+text = "Jump"
+
+[node name="SkillRow" type="HBoxContainer" parent="SafeArea/BottomRight/ActionCluster"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+alignment = 2
+
+[node name="BtnSkill" type="Button" parent="SafeArea/BottomRight/ActionCluster/SkillRow"]
+custom_minimum_size = Vector2(68, 68)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_yellow")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_yellow")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_yellow")
+text = "GRAPPLE"
+
+[node name="BtnSlide" type="Button" parent="SafeArea/BottomRight/ActionCluster/SkillRow"]
+custom_minimum_size = Vector2(68, 68)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_cyan")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_cyan")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_cyan")
+text = "SLIDE"
+
+[node name="BtnBoost" type="Button" parent="SafeArea/BottomRight/ActionCluster/SkillRow"]
+custom_minimum_size = Vector2(76, 76)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 12
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_purple")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_purple")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_purple")
+text = "BOOST"

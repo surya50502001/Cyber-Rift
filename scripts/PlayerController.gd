@@ -98,17 +98,17 @@ func clear_scripted_input() -> void:
 func _handle_gear_inputs() -> void:
 	if _use_scripted_input:
 		if _scripted_boost_just_pressed:
-			gear.request_gear(GearComponent.Gear.BOOST)
+			gear.request_gear(GearType.Type.BOOST, false)
 		return
 	var action_map: Dictionary = {
-		"gear_boost": GearComponent.Gear.BOOST,
-		"gear_grapple": GearComponent.Gear.GRAPPLE,
-		"gear_jump": GearComponent.Gear.JUMP,
-		"gear_combat": GearComponent.Gear.COMBAT,
+		"gear_boost": GearType.Type.BOOST,
+		"gear_jump": GearType.Type.JUMP,
+		"gear_combat": GearType.Type.COMBAT,
+		"gear_grapple": GearType.Type.GRAPPLE,
 	}
 	for action_name: String in action_map:
 		if Input.is_action_just_pressed(action_name):
-			gear.request_gear(action_map[action_name])
+			gear.request_gear(action_map[action_name], true)
 			return
 
 
@@ -164,7 +164,7 @@ func _transition_to(target_state: MovementStateMachine.State, on_floor: bool) ->
 
 func _step_ground(dt: float, wish_dir: Vector3) -> void:
 	var horiz_vel := Vector3(velocity.x, 0.0, velocity.z)
-	var max_spd: float = _get_effective_top_speed()
+	var max_spd: float = gear.get_effective_top_speed(sm.top_speed, dt)
 	var accel: float = sm.top_speed / maxf(sm.time_to_top_speed, 0.05)
 
 	if wish_dir != Vector3.ZERO:
@@ -174,9 +174,8 @@ func _step_ground(dt: float, wish_dir: Vector3) -> void:
 			var align_t: float = clampf(dt / maxf(sm.velocity_align_time, 0.001), 0.0, 1.0)
 			var aligned_dir: Vector3 = horiz_vel.normalized().lerp(facing_dir, align_t).normalized()
 			horiz_vel = aligned_dir * horiz_vel.length()
-		var target_vel: Vector3 = wish_dir * max_spd
-		var step_accel: float = gear.boost_forward_accel if gear.is_boost_behavior_active() else accel
-		horiz_vel = horiz_vel.move_toward(target_vel, step_accel * dt)
+		if not gear.is_boost_behavior_active():
+			horiz_vel = horiz_vel.move_toward(wish_dir * max_spd, accel * dt)
 	else:
 		var spd: float = horiz_vel.length()
 		spd = maxf(0.0, spd * exp(-sm.ground_friction_k * dt) - sm.stop_tail_decel * dt)
@@ -185,6 +184,8 @@ func _step_ground(dt: float, wish_dir: Vector3) -> void:
 		horiz_vel = horiz_vel.normalized() * spd if spd > 0.0 else Vector3.ZERO
 
 	velocity = Vector3(horiz_vel.x, maxf(velocity.y, -0.5), horiz_vel.z)
+	var boost_dir: Vector3 = wish_dir if wish_dir != Vector3.ZERO else _get_facing_dir()
+	gear.apply_active_behavior(self, boost_dir, sm.top_speed, dt)
 
 
 func _step_air(dt: float, wish_dir: Vector3) -> void:
@@ -194,17 +195,16 @@ func _step_air(dt: float, wish_dir: Vector3) -> void:
 
 	if wish_dir != Vector3.ZERO:
 		_rotate_facing_toward(wish_dir, dt, sm.air_control_multiplier)
-		var cap_speed: float = maxf(_get_effective_top_speed(), horiz_vel.length())
+		var cap_speed: float = maxf(gear.get_effective_top_speed(sm.top_speed, dt), horiz_vel.length())
 		horiz_vel += wish_dir * air_accel * dt
 		if horiz_vel.length() > cap_speed:
 			horiz_vel = horiz_vel.normalized() * cap_speed
 	elif sm.air_friction > 0.0:
 		horiz_vel *= exp(-sm.air_friction * dt)
 
-	horiz_vel = _apply_boost_lite(horiz_vel, wish_dir if wish_dir != Vector3.ZERO else _get_facing_dir(), dt)
-
 	var vy: float = maxf(velocity.y + sm.gravity * dt, sm.terminal_velocity)
 	velocity = Vector3(horiz_vel.x, vy, horiz_vel.z)
+	gear.apply_active_behavior(self, wish_dir if wish_dir != Vector3.ZERO else _get_facing_dir(), sm.top_speed, dt)
 
 
 func _step_slide(dt: float, wish_dir: Vector3) -> void:
@@ -222,27 +222,14 @@ func _step_slide(dt: float, wish_dir: Vector3) -> void:
 		if slope_down.y < -0.05:
 			horiz_vel += Vector3(slope_down.x, 0.0, slope_down.z) * sm.slide_slope_accel * dt
 
-	horiz_vel = _apply_boost_lite(horiz_vel, horiz_vel.normalized() if horiz_vel.length() > 0.1 else _get_facing_dir(), dt)
-
 	velocity = Vector3(horiz_vel.x, velocity.y + sm.gravity * dt, horiz_vel.z)
-
-
-func _apply_boost_lite(horiz_vel: Vector3, boost_dir: Vector3, dt: float) -> Vector3:
-	if not gear.is_boost_behavior_active():
-		return horiz_vel
-	return horiz_vel.move_toward(boost_dir * _get_effective_top_speed(), gear.boost_forward_accel * dt)
+	gear.apply_active_behavior(self, horiz_vel.normalized() if horiz_vel.length() > 0.1 else _get_facing_dir(), sm.top_speed, dt)
 
 
 func _execute_jump() -> void:
 	sm.consume_jump()
 	_transition_to(MovementStateMachine.State.AIR, false)
 	velocity.y = sm.jump_velocity
-
-
-func _get_effective_top_speed() -> float:
-	if gear.is_boost_behavior_active():
-		return sm.top_speed * gear.boost_top_speed_multiplier
-	return sm.top_speed
 
 
 func _rotate_facing_toward(dir: Vector3, dt: float, turn_scale: float) -> void:

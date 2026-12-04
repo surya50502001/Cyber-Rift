@@ -253,3 +253,4 @@ static func _smooth_damp_vec3(current: Vector3, target: Vector3, current_velocit
 	var ry := smooth_damp_float(current.y, target.y, current_velocity.y, smooth_time, max_speed, delta)
 	var rz := smooth_damp_float(current.z, target.z, current_velocity.z, smooth_time, max_speed, delta)
 	return [Vector3(rx.x, ry.x, rz.x), Vector3(rx.y, ry.y, rz.y)]
+

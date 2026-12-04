@@ -1,0 +1,295 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://ui/HUD.gd" id="1_hud"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_glass_cyan"]
+bg_color = Color(0.03, 0.06, 0.13, 0.72)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.0, 0.9, 1.0, 0.85)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0.0, 0.85, 1.0, 0.28)
+shadow_size = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_bg"]
+bg_color = Color(0.08, 0.12, 0.2, 0.9)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_fill"]
+bg_color = Color(0.15, 0.92, 0.65, 1.0)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_glass_quest"]
+bg_color = Color(0.03, 0.05, 0.11, 0.68)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.95, 0.72, 0.22, 0.85)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_radar"]
+bg_color = Color(0.03, 0.06, 0.14, 0.75)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.0, 0.9, 1.0, 0.9)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+shadow_color = Color(0.0, 0.85, 1.0, 0.3)
+shadow_size = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_slot_purple"]
+bg_color = Color(0.07, 0.05, 0.16, 0.8)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.68, 0.28, 1.0, 0.95)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+shadow_color = Color(0.68, 0.22, 1.0, 0.35)
+shadow_size = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_slot_cyan"]
+bg_color = Color(0.04, 0.08, 0.18, 0.8)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.0, 0.9, 1.0, 0.95)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+shadow_color = Color(0.0, 0.88, 1.0, 0.35)
+shadow_size = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_slot_magenta"]
+bg_color = Color(0.12, 0.04, 0.16, 0.8)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1.0, 0.2, 0.68, 0.95)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+shadow_color = Color(1.0, 0.2, 0.68, 0.35)
+shadow_size = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_compass"]
+bg_color = Color(0.03, 0.06, 0.13, 0.62)
+border_width_bottom = 2
+border_color = Color(0.0, 0.88, 1.0, 0.7)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="HUD" type="CanvasLayer"]
+layer = 1
+script = ExtResource("1_hud")
+
+[node name="SafeArea" type="MarginContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="TopLeft" type="VBoxContainer" parent="SafeArea"]
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="ProfilePanel" type="PanelContainer" parent="SafeArea/TopLeft"]
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_glass_cyan")
+
+[node name="Margin" type="MarginContainer" parent="SafeArea/TopLeft/ProfilePanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="SafeArea/TopLeft/ProfilePanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="NameLabel" type="Label" parent="SafeArea/TopLeft/ProfilePanel/Margin/VBox"]
+layout_mode = 2
+text = "Lv. 25   Surya   [CYBER RIFT]"
+
+[node name="HPBar" type="ProgressBar" parent="SafeArea/TopLeft/ProfilePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_hp_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_hp_fill")
+max_value = 4820.0
+value = 4820.0
+show_percentage = false
+
+[node name="HPLabel" type="Label" parent="SafeArea/TopLeft/ProfilePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "4,820 / 4,820"
+
+[node name="QuestPanel" type="PanelContainer" parent="SafeArea/TopLeft"]
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_glass_quest")
+
+[node name="VBox" type="VBoxContainer" parent="SafeArea/TopLeft/QuestPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="QuestTitleLabel" type="Label" parent="SafeArea/TopLeft/QuestPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.84, 0.35, 1)
+theme_override_font_sizes/font_size = 13
+text = "  Main Quest: Stabilize the Rift Core"
+
+[node name="QuestSubLabel" type="Label" parent="SafeArea/TopLeft/QuestPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "  [ ] Boost to 200m Rift Spire"
+
+[node name="TopCenter" type="Control" parent="SafeArea"]
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 0
+mouse_filter = 2
+
+[node name="CompassPanel" type="PanelContainer" parent="SafeArea/TopCenter"]
+custom_minimum_size = Vector2(260, 32)
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -130.0
+offset_right = 130.0
+offset_bottom = 32.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_compass")
+
+[node name="CompassLabel" type="Label" parent="SafeArea/TopCenter/CompassPanel"]
+layout_mode = 2
+text = "NW   ·   [ N ]   ·   NE"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TopRight" type="Control" parent="SafeArea"]
+custom_minimum_size = Vector2(96, 96)
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+mouse_filter = 2
+
+[node name="RadarPanel" type="PanelContainer" parent="SafeArea/TopRight"]
+custom_minimum_size = Vector2(96, 96)
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -96.0
+offset_bottom = 96.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_radar")
+
+[node name="RadarDistLabel" type="Label" parent="SafeArea/TopRight/RadarPanel"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.95, 1, 1)
+text = "200 m"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BottomCenter" type="Control" parent="SafeArea"]
+custom_minimum_size = Vector2(240, 74)
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 8
+mouse_filter = 2
+
+[node name="GearSlots" type="HBoxContainer" parent="SafeArea/BottomCenter"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -114.0
+offset_top = -68.0
+offset_right = 114.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="SlotQ" type="Button" parent="SafeArea/BottomCenter/GearSlots"]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_slot_purple")
+theme_override_styles/hover = SubResource("StyleBoxFlat_slot_purple")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_slot_purple")
+text = "Q
+BOOST"
+
+[node name="SlotE" type="Button" parent="SafeArea/BottomCenter/GearSlots"]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_slot_cyan")
+theme_override_styles/hover = SubResource("StyleBoxFlat_slot_cyan")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_slot_cyan")
+text = "E
+JUMP"
+
+[node name="SlotR" type="Button" parent="SafeArea/BottomCenter/GearSlots"]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_slot_magenta")
+theme_override_styles/hover = SubResource("StyleBoxFlat_slot_magenta")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_slot_magenta")
+text = "R
+COMBAT"

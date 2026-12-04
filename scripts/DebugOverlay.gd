@@ -36,11 +36,21 @@ func _process(_delta: float) -> void:
 	var vel: Vector3 = _player.velocity
 	var horiz_speed: float = Vector3(vel.x, 0.0, vel.z).length()
 
+	var boost_tier: String = gear.get_boost_tier_label(horiz_speed, sm.top_speed)
 	var lines: PackedStringArray = [
-		"CYBER RIFT — Phase 1 Movement Sandbox (Click canvas to look | F3 HUD | F4 §11 Check)",
-		"WASD Move | Space Jump | C/Ctrl Slide | Shift/1 Boost-Lite | Esc Release Mouse",
+		"CYBER RIFT — Phase 2.1 Debug (Click canvas to look | F3 HUD | F4 §11 Check)",
+		"WASD Move | Space Jump | C/Ctrl Slide | Q/Shift Boost | E JumpGear | R Combat",
 		"State: %s (prev: %s) | OnFloor: %s" % [sm.get_state_name(), sm.get_state_name(sm.previous_state), str(_player.is_on_floor())],
-		"Gear: %s | Phase: %s" % [gear.get_gear_name(), gear.get_phase_label()],
+		"Gear: %s | TransformTimer: %.2fs | BehaviorActive: %s | Tier: %s" % [
+			gear.get_gear_name(),
+			gear.transform_timer,
+			str(gear.behavior_active),
+			boost_tier,
+		],
+		"Two-Phase Guard: %s (violations=%d)" % [
+			"PASS" if gear.two_phase_violation_count == 0 else "FAIL",
+			gear.two_phase_violation_count,
+		],
 		"Speed: %.2f m/s (Horiz: %.2f m/s)" % [vel.length(), horiz_speed],
 		"Velocity: (%.2f, %.2f, %.2f)" % [vel.x, vel.y, vel.z],
 		"Camera FOV: %.2f deg | Delta/s: %.2f m/s, %.1f deg/s (FOV/frame: %.2f)" % [

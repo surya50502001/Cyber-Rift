@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GearDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://gears/GearDefinition.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+gear_type = 1
+display_name = "Boost"
+transform_duration = 0.35
+neon_color = Color(0.68, 0.22, 1, 1)
+blend_in_time = 0.12
+blend_out_time = 0.15
+anim_deploy_state = &"BoostDeploy"
+anim_loop_state = &"BoostLoop"
