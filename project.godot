@@ -12,12 +12,21 @@ config_version=5
 
 config/name="CYBER RIFT"
 run/main_scene="res://scenes/Test_CityBlock.tscn"
-config/features=PackedStringArray("4.3", "Forward Plus")
+config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [display]
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+textures/vram_compression/import_s3tc_bptc=true
 
 [input]
 
@@ -92,3 +101,4 @@ run_phase1_test={
 
 3d_physics/layer_1="World"
 3d_physics/layer_2="Player"
+

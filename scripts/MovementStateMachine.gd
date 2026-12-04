@@ -120,9 +120,9 @@ func can_transition(to_state: State, on_floor: bool, log_on_fail: bool = true) -
 		if log_on_fail:
 			_reject(to_state, "Not in TRANSITIONS[%s]" % get_state_name())
 		return false
-	if current_state == State.AIR and to_state == State.SLIDE and not on_floor:
+	if to_state == State.SLIDE and not on_floor:
 		if log_on_fail:
-			_reject(to_state, "AIR -> SLIDE requires ground contact")
+			_reject(to_state, "SLIDE requires ground contact")
 		return false
 	if to_state == State.WALLRUN:
 		if log_on_fail:
@@ -181,3 +181,4 @@ func _reject(to_state: State, reason: String) -> void:
 	var msg := "Rejected transition %s -> %s: %s" % [get_state_name(), get_state_name(to_state), reason]
 	push_warning(msg)
 	invalid_transition_rejected.emit(current_state, to_state, reason)
+
