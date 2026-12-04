@@ -37,7 +37,8 @@ func _process(_delta: float) -> void:
 	var horiz_speed: float = Vector3(vel.x, 0.0, vel.z).length()
 
 	var lines: PackedStringArray = [
-		"CYBER RIFT — Phase 1 Debug (F3 Toggle | F4 Run §11 Check)",
+		"CYBER RIFT — Phase 1 Movement Sandbox (Click canvas to look | F3 HUD | F4 §11 Check)",
+		"WASD Move | Space Jump | C/Ctrl Slide | Shift/1 Boost-Lite | Esc Release Mouse",
 		"State: %s (prev: %s) | OnFloor: %s" % [sm.get_state_name(), sm.get_state_name(sm.previous_state), str(_player.is_on_floor())],
 		"Gear: %s | Phase: %s" % [gear.get_gear_name(), gear.get_phase_label()],
 		"Speed: %.2f m/s (Horiz: %.2f m/s)" % [vel.length(), horiz_speed],
@@ -60,3 +61,4 @@ func _process(_delta: float) -> void:
 		lines.append(_status_banner)
 
 	label.text = "\n".join(lines)
+

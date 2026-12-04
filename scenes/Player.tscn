@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://scripts/PlayerController.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/MovementStateMachine.gd" id="2_sm"]
@@ -9,25 +9,61 @@
 radius = 0.4
 height = 1.8
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cyborg"]
-albedo_color = Color(0.14, 0.18, 0.24, 1)
-metallic = 0.65
-roughness = 0.35
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_armor"]
+albedo_color = Color(0.13, 0.16, 0.22, 1)
+metallic = 0.75
+roughness = 0.3
 
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
-material = SubResource("StandardMaterial3D_cyborg")
-radius = 0.38
-height = 1.8
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_joint"]
+albedo_color = Color(0.07, 0.09, 0.12, 1)
+metallic = 0.4
+roughness = 0.6
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_visor"]
-albedo_color = Color(0.0, 0.9, 1.0, 1)
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_glow"]
+albedo_color = Color(0.0, 0.92, 1.0, 1)
 emission_enabled = true
-emission = Color(0.0, 0.85, 1.0, 1)
-emission_energy_multiplier = 2.0
+emission = Color(0.0, 0.88, 1.0, 1)
+emission_energy_multiplier = 2.4
+
+[sub_resource type="BoxMesh" id="BoxMesh_leg"]
+material = SubResource("StandardMaterial3D_joint")
+size = Vector3(0.16, 0.84, 0.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pelvis"]
+material = SubResource("StandardMaterial3D_armor")
+size = Vector3(0.42, 0.14, 0.26)
+
+[sub_resource type="BoxMesh" id="BoxMesh_torso"]
+material = SubResource("StandardMaterial3D_armor")
+size = Vector3(0.46, 0.5, 0.28)
+
+[sub_resource type="BoxMesh" id="BoxMesh_thruster"]
+material = SubResource("StandardMaterial3D_joint")
+size = Vector3(0.28, 0.36, 0.14)
+
+[sub_resource type="BoxMesh" id="BoxMesh_thruster_core"]
+material = SubResource("StandardMaterial3D_glow")
+size = Vector3(0.14, 0.24, 0.04)
+
+[sub_resource type="BoxMesh" id="BoxMesh_shoulder"]
+material = SubResource("StandardMaterial3D_armor")
+size = Vector3(0.16, 0.16, 0.24)
+
+[sub_resource type="BoxMesh" id="BoxMesh_arm"]
+material = SubResource("StandardMaterial3D_joint")
+size = Vector3(0.12, 0.42, 0.14)
+
+[sub_resource type="BoxMesh" id="BoxMesh_head"]
+material = SubResource("StandardMaterial3D_armor")
+size = Vector3(0.28, 0.3, 0.3)
 
 [sub_resource type="BoxMesh" id="BoxMesh_visor"]
-material = SubResource("StandardMaterial3D_visor")
-size = Vector3(0.45, 0.16, 0.25)
+material = SubResource("StandardMaterial3D_glow")
+size = Vector3(0.24, 0.1, 0.06)
+
+[sub_resource type="BoxMesh" id="BoxMesh_crest"]
+material = SubResource("StandardMaterial3D_glow")
+size = Vector3(0.05, 0.06, 0.24)
 
 [node name="Player" type="CharacterBody3D"]
 collision_layer = 2
@@ -41,13 +77,57 @@ shape = SubResource("CapsuleShape3D_body")
 
 [node name="VisualRoot" type="Node3D" parent="."]
 
-[node name="BodyMesh" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
-mesh = SubResource("CapsuleMesh_body")
+[node name="LeftLeg" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.14, 0.42, 0)
+mesh = SubResource("BoxMesh_leg")
+
+[node name="RightLeg" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.14, 0.42, 0)
+mesh = SubResource("BoxMesh_leg")
+
+[node name="Pelvis" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.84, 0)
+mesh = SubResource("BoxMesh_pelvis")
+
+[node name="Torso" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+mesh = SubResource("BoxMesh_torso")
+
+[node name="ThrusterPack" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.18, 0.18)
+mesh = SubResource("BoxMesh_thruster")
+
+[node name="ThrusterCore" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.18, 0.25)
+mesh = SubResource("BoxMesh_thruster_core")
+
+[node name="LeftShoulder" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, 1.32, 0)
+mesh = SubResource("BoxMesh_shoulder")
+
+[node name="RightShoulder" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 1.32, 0)
+mesh = SubResource("BoxMesh_shoulder")
+
+[node name="LeftArm" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.31, 1.04, 0)
+mesh = SubResource("BoxMesh_arm")
+
+[node name="RightArm" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.31, 1.04, 0)
+mesh = SubResource("BoxMesh_arm")
+
+[node name="Head" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.56, 0)
+mesh = SubResource("BoxMesh_head")
 
 [node name="VisorMesh" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, -0.32)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.58, -0.15)
 mesh = SubResource("BoxMesh_visor")
+
+[node name="HeadCrest" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.72, 0)
+mesh = SubResource("BoxMesh_crest")
 
 [node name="MovementStateMachine" type="Node" parent="."]
 script = ExtResource("2_sm")

@@ -8,8 +8,6 @@ extends CharacterBody3D
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
 @onready var visual_root: Node3D = $VisualRoot
-@onready var body_mesh: MeshInstance3D = $VisualRoot/BodyMesh
-@onready var visor_mesh: MeshInstance3D = $VisualRoot/VisorMesh
 
 var _facing_yaw_rad: float = 0.0
 var _slide_timer: float = 0.0
@@ -272,9 +270,7 @@ func _apply_collider_height(height_m: float) -> void:
 		cap.height = height_m
 	collision_shape.position.y = height_m * 0.5
 	var ratio: float = height_m / maxf(sm.standing_collider_height, 0.01)
-	body_mesh.scale.y = ratio
-	body_mesh.position.y = height_m * 0.5
-	visor_mesh.position.y = height_m * 0.78
+	visual_root.scale = Vector3(1.0, ratio, 1.0)
 
 
 func _is_overhead_blocked() -> bool:
