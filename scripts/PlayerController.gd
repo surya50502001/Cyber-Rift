@@ -18,6 +18,11 @@ var _prev_horiz_vel: Vector3 = Vector3.ZERO
 var _lateral_accel: float = 0.0
 var _controls_locked: bool = false
 
+# Mobile touch input state
+var _touch_move: Vector2 = Vector2.ZERO
+var _touch_jump_queued: bool = false
+var _touch_slide_held: bool = false
+
 # Optional scripted input hook for Phase 1 automated verification
 var _use_scripted_input: bool = false
 var _scripted_move: Vector2 = Vector2.ZERO
@@ -26,13 +31,20 @@ var _scripted_slide_held: bool = false
 var _scripted_boost_just_pressed: bool = false
 
 
+func _is_mobile_touch() -> bool:
+	return DisplayServer.is_touchscreen_available() or OS.has_feature("web_android") or OS.has_feature("web_ios")
+
+
 func _ready() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not _is_mobile_touch():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_current_collider_height = sm.standing_collider_height
 	_apply_collider_height(_current_collider_height)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _is_mobile_touch():
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		camera_rig.add_look_delta_mouse(event.relative)
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -53,9 +65,15 @@ func _physics_process(dt: float) -> void:
 	var wants_jump: bool = false
 	var wants_slide: bool = false
 	if not _controls_locked:
-		move_input = _scripted_move.limit_length(1.0) if _use_scripted_input else Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
-		wants_jump = _scripted_jump_just_pressed if _use_scripted_input else Input.is_action_just_pressed("jump")
-		wants_slide = _scripted_slide_held if _use_scripted_input else Input.is_action_pressed("slide")
+		if _use_scripted_input:
+			move_input = _scripted_move.limit_length(1.0)
+			wants_jump = _scripted_jump_just_pressed
+			wants_slide = _scripted_slide_held
+		else:
+			var kb_move: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+			move_input = _touch_move.limit_length(1.0) if _touch_move.length_squared() > kb_move.length_squared() else kb_move
+			wants_jump = Input.is_action_just_pressed("jump") or _touch_jump_queued
+			wants_slide = Input.is_action_pressed("slide") or _touch_slide_held
 	if wants_jump:
 		sm.buffer_jump()
 
@@ -91,10 +109,23 @@ func _physics_process(dt: float) -> void:
 			thruster_vfx_anchor.global_transform = skeleton_rig.thruster_anchor.global_transform
 	_scripted_jump_just_pressed = false
 	_scripted_boost_just_pressed = false
+	_touch_jump_queued = false
 
 
 func set_controls_locked(locked: bool) -> void:
 	_controls_locked = locked
+
+
+func set_touch_move(vec: Vector2) -> void:
+	_touch_move = vec
+
+
+func trigger_touch_jump() -> void:
+	_touch_jump_queued = true
+
+
+func set_touch_slide(held: bool) -> void:
+	_touch_slide_held = held
 
 
 func set_scripted_input(move_vec: Vector2, jump_just_pressed: bool, slide_held: bool, boost_just_pressed: bool) -> void:
