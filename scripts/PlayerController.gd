@@ -8,12 +8,15 @@ extends CharacterBody3D
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
 @onready var visual_root: Node3D = $VisualRoot
+@onready var skeleton_rig: CyborgSkeletonRig = $VisualRoot/CyborgSkeletonRig
+@onready var thruster_vfx_anchor: Node3D = $VisualRoot/ThrusterPack
 
 var _facing_yaw_rad: float = 0.0
 var _slide_timer: float = 0.0
 var _current_collider_height: float = 1.8
 var _prev_horiz_vel: Vector3 = Vector3.ZERO
 var _lateral_accel: float = 0.0
+var _controls_locked: bool = false
 
 # Optional scripted input hook for Phase 1 automated verification
 var _use_scripted_input: bool = false
@@ -46,9 +49,13 @@ func _physics_process(dt: float) -> void:
 	gear.update_gear(dt)
 	sm.update_timers(dt, is_on_floor())
 
-	var move_input: Vector2 = _scripted_move.limit_length(1.0) if _use_scripted_input else Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
-	var wants_jump: bool = _scripted_jump_just_pressed if _use_scripted_input else Input.is_action_just_pressed("jump")
-	var wants_slide: bool = _scripted_slide_held if _use_scripted_input else Input.is_action_pressed("slide")
+	var move_input: Vector2 = Vector2.ZERO
+	var wants_jump: bool = false
+	var wants_slide: bool = false
+	if not _controls_locked:
+		move_input = _scripted_move.limit_length(1.0) if _use_scripted_input else Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+		wants_jump = _scripted_jump_just_pressed if _use_scripted_input else Input.is_action_just_pressed("jump")
+		wants_slide = _scripted_slide_held if _use_scripted_input else Input.is_action_pressed("slide")
 	if wants_jump:
 		sm.buffer_jump()
 
@@ -78,8 +85,16 @@ func _physics_process(dt: float) -> void:
 	_prev_horiz_vel = horiz_vel
 
 	camera_rig.update_camera(dt, sm.current_state, velocity, _lateral_accel, gear.is_boost_visual_active())
+	if skeleton_rig != null:
+		skeleton_rig.update_animation(dt, sm.current_state, velocity, _lateral_accel, gear.is_boost_visual_active())
+		if thruster_vfx_anchor != null and skeleton_rig.thruster_anchor != null:
+			thruster_vfx_anchor.global_transform = skeleton_rig.thruster_anchor.global_transform
 	_scripted_jump_just_pressed = false
 	_scripted_boost_just_pressed = false
+
+
+func set_controls_locked(locked: bool) -> void:
+	_controls_locked = locked
 
 
 func set_scripted_input(move_vec: Vector2, jump_just_pressed: bool, slide_held: bool, boost_just_pressed: bool) -> void:
@@ -256,8 +271,9 @@ func _apply_collider_height(height_m: float) -> void:
 	if cap != null:
 		cap.height = height_m
 	collision_shape.position.y = height_m * 0.5
-	var ratio: float = height_m / maxf(sm.standing_collider_height, 0.01)
-	visual_root.scale = Vector3(1.0, ratio, 1.0)
+	if skeleton_rig == null:
+		var ratio: float = height_m / maxf(sm.standing_collider_height, 0.01)
+		visual_root.scale = Vector3(1.0, ratio, 1.0)
 
 
 func _is_overhead_blocked() -> bool:

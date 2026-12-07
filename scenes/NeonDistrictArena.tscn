@@ -1,0 +1,87 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/Player.tscn" id="1_player"]
+[ext_resource type="PackedScene" path="res://ui/HUD.tscn" id="2_hud"]
+[ext_resource type="PackedScene" path="res://ui/TouchControls.tscn" id="3_touch"]
+[ext_resource type="Script" path="res://scripts/DebugOverlay.gd" id="4_debug"]
+[ext_resource type="Script" path="res://scripts/world/NeonDistrictArenaBuilder.gd" id="5_arena"]
+[ext_resource type="Script" path="res://scripts/world/RaceManager.gd" id="6_race"]
+[ext_resource type="Shader" path="res://shaders/npr/npr_sky.gdshader" id="7_sky_shader"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_npr_sky"]
+shader = ExtResource("7_sky_shader")
+shader_parameter/zenith_color = Color(0.11, 0.17, 0.48, 1)
+shader_parameter/mid_sky_color = Color(0.38, 0.24, 0.68, 1)
+shader_parameter/horizon_color = Color(1, 0.42, 0.68, 1)
+shader_parameter/ground_color = Color(0.1, 0.08, 0.22, 1)
+shader_parameter/sun_color = Color(1, 0.9, 0.42, 1)
+shader_parameter/sun_dir = Vector3(0.24, 0.22, -0.94)
+
+[sub_resource type="Sky" id="Sky_npr"]
+sky_material = SubResource("ShaderMaterial_npr_sky")
+
+[sub_resource type="Environment" id="Env_npr_arena"]
+background_mode = 2
+sky = SubResource("Sky_npr")
+ambient_light_source = 2
+ambient_light_color = Color(0.62, 0.68, 0.96, 1)
+ambient_light_energy = 0.82
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.78
+glow_bloom = 0.22
+fog_enabled = true
+fog_light_color = Color(0.42, 0.26, 0.64, 1)
+fog_density = 0.0022
+
+[node name="NeonDistrictArena" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_npr_arena")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.882948, -0.258819, 0.391918, 0, 0.834473, 0.551049, -0.469472, -0.486547, 0.736808, 0, 36, 0)
+light_color = Color(1, 0.93, 0.88, 1)
+light_energy = 1.45
+shadow_enabled = true
+
+[node name="ArenaGeometry" type="Node3D" parent="."]
+script = ExtResource("5_arena")
+
+[node name="RaceManager" type="Node" parent="."]
+script = ExtResource("6_race")
+player_path = NodePath("../Player")
+total_checkpoints = 4
+
+[node name="Player" parent="." instance=ExtResource("1_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 4)
+
+[node name="HUD" parent="." instance=ExtResource("2_hud")]
+player_path = NodePath("../Player")
+race_manager_path = NodePath("../RaceManager")
+objective_target_z = -334.0
+
+[node name="TouchControls" parent="." instance=ExtResource("3_touch")]
+
+[node name="DebugOverlay" type="CanvasLayer" parent="."]
+layer = 3
+script = ExtResource("4_debug")
+player_path = NodePath("../Player")
+
+[node name="PanelContainer" type="PanelContainer" parent="DebugOverlay"]
+offset_left = 18.0
+offset_top = 228.0
+offset_right = 435.0
+offset_bottom = 390.0
+
+[node name="MarginContainer" type="MarginContainer" parent="DebugOverlay/PanelContainer"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 6
+
+[node name="DebugLabel" type="Label" parent="DebugOverlay/PanelContainer/MarginContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Loading..."

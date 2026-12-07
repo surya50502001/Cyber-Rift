@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="CYBER RIFT"
-run/main_scene="res://scenes/Test_GearBlock.tscn"
+run/main_scene="res://scenes/NeonDistrictArena.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [display]

@@ -1,264 +1,29 @@
-[gd_scene load_steps=34 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/PlayerController.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/MovementStateMachine.gd" id="2_sm"]
 [ext_resource type="Script" path="res://gears/GearComponent.gd" id="3_gear"]
 [ext_resource type="Script" path="res://gears/GearBoost.gd" id="4_boost"]
 [ext_resource type="PackedScene" path="res://scenes/CameraRig.tscn" id="5_cam"]
+[ext_resource type="Script" path="res://scripts/character/CyborgSkeletonRig.gd" id="6_skel"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.4
 height = 1.8
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_armor"]
-albedo_color = Color(0.28, 0.34, 0.45, 1)
-metallic = 0.65
-roughness = 0.28
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_joint"]
-albedo_color = Color(0.14, 0.17, 0.24, 1)
-metallic = 0.4
-roughness = 0.55
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_glow"]
-albedo_color = Color(0.0, 0.92, 1.0, 1)
-emission_enabled = true
-emission = Color(0.0, 0.88, 1.0, 1)
-emission_energy_multiplier = 2.4
-
-[sub_resource type="BoxMesh" id="BoxMesh_leg"]
-material = SubResource("StandardMaterial3D_joint")
-size = Vector3(0.16, 0.84, 0.2)
-
-[sub_resource type="BoxMesh" id="BoxMesh_pelvis"]
-material = SubResource("StandardMaterial3D_armor")
-size = Vector3(0.42, 0.14, 0.26)
-
-[sub_resource type="BoxMesh" id="BoxMesh_torso"]
-material = SubResource("StandardMaterial3D_armor")
-size = Vector3(0.46, 0.5, 0.28)
-
-[sub_resource type="BoxMesh" id="BoxMesh_thruster"]
-material = SubResource("StandardMaterial3D_joint")
-size = Vector3(0.28, 0.36, 0.14)
-
-[sub_resource type="BoxMesh" id="BoxMesh_thruster_core"]
-material = SubResource("StandardMaterial3D_glow")
-size = Vector3(0.14, 0.24, 0.04)
-
-[sub_resource type="BoxMesh" id="BoxMesh_shoulder"]
-material = SubResource("StandardMaterial3D_armor")
-size = Vector3(0.16, 0.16, 0.24)
-
-[sub_resource type="BoxMesh" id="BoxMesh_arm"]
-material = SubResource("StandardMaterial3D_joint")
-size = Vector3(0.12, 0.42, 0.14)
-
-[sub_resource type="BoxMesh" id="BoxMesh_head"]
-material = SubResource("StandardMaterial3D_armor")
-size = Vector3(0.28, 0.3, 0.3)
-
-[sub_resource type="BoxMesh" id="BoxMesh_visor"]
-material = SubResource("StandardMaterial3D_glow")
-size = Vector3(0.24, 0.1, 0.06)
-
-[sub_resource type="BoxMesh" id="BoxMesh_crest"]
-material = SubResource("StandardMaterial3D_glow")
-size = Vector3(0.05, 0.06, 0.24)
-
 [sub_resource type="Animation" id="Animation_idle"]
 resource_name = "idle"
 length = 1.2
 loop_mode = 1
-tracks/0/type = "value"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath("VisualRoot/ThrusterPack:position")
-tracks/0/interp = 1
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.6, 1.2),
-"transitions": PackedFloat32Array(1, 1, 1),
-"update": 0,
-"values": [Vector3(0, 1.18, 0.18), Vector3(0, 1.2, 0.18), Vector3(0, 1.18, 0.18)]
-}
-tracks/1/type = "value"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("VisualRoot/ThrusterPack:scale")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 0,
-"values": [Vector3(1, 1, 1)]
-}
-tracks/2/type = "value"
-tracks/2/imported = false
-tracks/2/enabled = true
-tracks/2/path = NodePath("VisualRoot/Torso:rotation")
-tracks/2/interp = 1
-tracks/2/loop_wrap = true
-tracks/2/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 0,
-"values": [Vector3(0, 0, 0)]
-}
-tracks/3/type = "value"
-tracks/3/imported = false
-tracks/3/enabled = true
-tracks/3/path = NodePath("VisualRoot/LeftShoulder:position")
-tracks/3/interp = 1
-tracks/3/loop_wrap = true
-tracks/3/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 0,
-"values": [Vector3(-0.3, 1.32, 0)]
-}
-tracks/4/type = "value"
-tracks/4/imported = false
-tracks/4/enabled = true
-tracks/4/path = NodePath("VisualRoot/RightShoulder:position")
-tracks/4/interp = 1
-tracks/4/loop_wrap = true
-tracks/4/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 0,
-"values": [Vector3(0.3, 1.32, 0)]
-}
 
 [sub_resource type="Animation" id="Animation_boost_deploy"]
 resource_name = "boost_deploy"
 length = 0.35
-tracks/0/type = "value"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath("VisualRoot/ThrusterPack:position")
-tracks/0/interp = 1
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.35),
-"transitions": PackedFloat32Array(1, 1),
-"update": 0,
-"values": [Vector3(0, 1.18, 0.18), Vector3(0, 1.2, 0.28)]
-}
-tracks/1/type = "value"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("VisualRoot/ThrusterPack:scale")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.35),
-"transitions": PackedFloat32Array(1, 1),
-"update": 0,
-"values": [Vector3(1, 1, 1), Vector3(1.35, 1.25, 1.35)]
-}
-tracks/2/type = "value"
-tracks/2/imported = false
-tracks/2/enabled = true
-tracks/2/path = NodePath("VisualRoot/Torso:rotation")
-tracks/2/interp = 1
-tracks/2/loop_wrap = true
-tracks/2/keys = {
-"times": PackedFloat32Array(0, 0.35),
-"transitions": PackedFloat32Array(1, 1),
-"update": 0,
-"values": [Vector3(0, 0, 0), Vector3(-0.12, 0, 0)]
-}
-tracks/3/type = "value"
-tracks/3/imported = false
-tracks/3/enabled = true
-tracks/3/path = NodePath("VisualRoot/LeftShoulder:position")
-tracks/3/interp = 1
-tracks/3/loop_wrap = true
-tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.35),
-"transitions": PackedFloat32Array(1, 1),
-"update": 0,
-"values": [Vector3(-0.3, 1.32, 0), Vector3(-0.36, 1.36, 0.04)]
-}
-tracks/4/type = "value"
-tracks/4/imported = false
-tracks/4/enabled = true
-tracks/4/path = NodePath("VisualRoot/RightShoulder:position")
-tracks/4/interp = 1
-tracks/4/loop_wrap = true
-tracks/4/keys = {
-"times": PackedFloat32Array(0, 0.35),
-"transitions": PackedFloat32Array(1, 1),
-"update": 0,
-"values": [Vector3(0.3, 1.32, 0), Vector3(0.36, 1.36, 0.04)]
-}
 
 [sub_resource type="Animation" id="Animation_boost_loop"]
 resource_name = "boost_loop"
 length = 0.4
 loop_mode = 1
-tracks/0/type = "value"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath("VisualRoot/ThrusterPack:position")
-tracks/0/interp = 1
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.2, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1),
-"update": 0,
-"values": [Vector3(0, 1.2, 0.28), Vector3(0, 1.21, 0.31), Vector3(0, 1.2, 0.28)]
-}
-tracks/1/type = "value"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("VisualRoot/ThrusterPack:scale")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.2, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1),
-"update": 0,
-"values": [Vector3(1.35, 1.25, 1.35), Vector3(1.48, 1.32, 1.48), Vector3(1.35, 1.25, 1.35)]
-}
-tracks/2/type = "value"
-tracks/2/imported = false
-tracks/2/enabled = true
-tracks/2/path = NodePath("VisualRoot/Torso:rotation")
-tracks/2/interp = 1
-tracks/2/loop_wrap = true
-tracks/2/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 0,
-"values": [Vector3(-0.18, 0, 0)]
-}
-tracks/3/type = "value"
-tracks/3/imported = false
-tracks/3/enabled = true
-tracks/3/path = NodePath("VisualRoot/LeftShoulder:position")
-tracks/3/interp = 1
-tracks/3/loop_wrap = true
-tracks/3/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 0,
-"values": [Vector3(-0.36, 1.36, 0.04)]
-}
-tracks/4/type = "value"
-tracks/4/imported = false
-tracks/4/enabled = true
-tracks/4/path = NodePath("VisualRoot/RightShoulder:position")
-tracks/4/interp = 1
-tracks/4/loop_wrap = true
-tracks/4/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 0,
-"values": [Vector3(0.36, 1.36, 0.04)]
-}
 
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_cyborg"]
 _data = {
@@ -314,57 +79,11 @@ shape = SubResource("CapsuleShape3D_body")
 
 [node name="VisualRoot" type="Node3D" parent="."]
 
-[node name="LeftLeg" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.14, 0.42, 0)
-mesh = SubResource("BoxMesh_leg")
+[node name="CyborgSkeletonRig" type="Node3D" parent="VisualRoot"]
+script = ExtResource("6_skel")
 
-[node name="RightLeg" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.14, 0.42, 0)
-mesh = SubResource("BoxMesh_leg")
-
-[node name="Pelvis" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.84, 0)
-mesh = SubResource("BoxMesh_pelvis")
-
-[node name="Torso" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
-mesh = SubResource("BoxMesh_torso")
-
-[node name="ThrusterPack" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.18, 0.18)
-mesh = SubResource("BoxMesh_thruster")
-
-[node name="ThrusterCore" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.18, 0.25)
-mesh = SubResource("BoxMesh_thruster_core")
-
-[node name="LeftShoulder" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, 1.32, 0)
-mesh = SubResource("BoxMesh_shoulder")
-
-[node name="RightShoulder" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 1.32, 0)
-mesh = SubResource("BoxMesh_shoulder")
-
-[node name="LeftArm" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.31, 1.04, 0)
-mesh = SubResource("BoxMesh_arm")
-
-[node name="RightArm" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.31, 1.04, 0)
-mesh = SubResource("BoxMesh_arm")
-
-[node name="Head" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.56, 0)
-mesh = SubResource("BoxMesh_head")
-
-[node name="VisorMesh" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.58, -0.15)
-mesh = SubResource("BoxMesh_visor")
-
-[node name="HeadCrest" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.72, 0)
-mesh = SubResource("BoxMesh_crest")
+[node name="ThrusterPack" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0.18)
 
 [node name="MovementStateMachine" type="Node" parent="."]
 script = ExtResource("2_sm")
