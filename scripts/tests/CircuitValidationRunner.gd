@@ -23,7 +23,10 @@ var _passes: Array[String] = []
 
 
 func _initialize() -> void:
-	if "--capture" in OS.get_cmdline_user_args():
+	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	if "--capture-controls" in user_args:
+		call_deferred("_run_capture_controls")
+	elif "--capture" in user_args:
 		call_deferred("_run_capture_showcase")
 	else:
 		call_deferred("_run_all")
@@ -76,6 +79,9 @@ func _run_all() -> void:
 
 	# 1. Camera Stability Tests
 	await _test_camera_stability(player)
+
+	# 1b. Auto-Run Forward & Left/Right Touch Steering Tests
+	await _test_autorun_and_steering(player, spline, race_mgr)
 
 	# 2. All 10 Obstacles: Existence, Bounds Match & Real Interaction
 	await _test_all_obstacles(scene, player)
@@ -171,6 +177,75 @@ func _test_camera_stability(player: PlayerController) -> void:
 		_fail("Camera snap_violation_count == %d (expected 0)" % cam.snap_violation_count)
 
 	player.set_controls_locked(false)
+
+
+func _test_autorun_and_steering(player: PlayerController, spline: TrackSpline, race_mgr: RaceManager) -> void:
+	print("--- [1b] Auto-Run Forward & Left/Right Steering Validation ---")
+	if spline == null:
+		_fail("TrackSpline missing for auto-run test")
+		return
+
+	# Ensure race is running and player has NO scripted input & controls unlocked
+	if race_mgr != null and race_mgr.state == RaceManager.RaceState.COUNTDOWN:
+		race_mgr._countdown_timer = 0.01
+		await _step_physics(6)
+
+	player.clear_scripted_input()
+	player.set_controls_locked(false)
+	player.auto_run_on_circuit = true
+	player.set_touch_steer(0.0)
+	var start_f: Dictionary = spline.sample_track(4.0)
+	player.global_position = start_f["pos"] + Vector3(0.0, 0.35, 0.0)
+	player.velocity = Vector3.ZERO
+	await _step_physics(4)
+
+	var d_start: float = spline.get_closest_offset(player.global_position)
+	var loop_len: float = spline.loop_length
+	var prev_d: float = d_start
+	var dist_traveled: float = 0.0
+
+	# 4 seconds (240 frames) with ZERO forward input
+	for _i in range(240):
+		await physics_frame
+		var cur_d: float = spline.get_closest_offset(player.global_position)
+		var dd: float = cur_d - prev_d
+		if dd < -loop_len * 0.5:
+			dd += loop_len
+		elif dd > loop_len * 0.5:
+			dd -= loop_len
+		dist_traveled += dd
+		prev_d = cur_d
+
+	if dist_traveled > 40.0:
+		_pass("Auto-run with ZERO forward input advanced %.1fm in 4.0s (> 40.0m required)" % dist_traveled)
+	else:
+		_fail("Auto-run with ZERO forward input only advanced %.1fm in 4.0s (expected > 40.0m)" % dist_traveled)
+
+	# Test Left steering via set_touch_steer(-1.0)
+	var base_f: Dictionary = spline.sample_track(12.0)
+	player.global_position = base_f["pos"] + Vector3(0.0, 0.35, 0.0)
+	player.velocity = base_f["forward"] * 10.0
+	player.set_touch_steer(-1.0)
+	await _step_physics(25)
+	var cur_d_left: float = spline.get_closest_offset(player.global_position)
+	var samp_left: Dictionary = spline.sample_track(cur_d_left)
+	var lateral_left: float = (player.global_position - samp_left["pos"]).dot(samp_left["right"])
+
+	# Test Right steering via set_touch_steer(+1.0)
+	player.global_position = base_f["pos"] + Vector3(0.0, 0.35, 0.0)
+	player.velocity = base_f["forward"] * 10.0
+	player.set_touch_steer(1.0)
+	await _step_physics(25)
+	var cur_d_right: float = spline.get_closest_offset(player.global_position)
+	var samp_right: Dictionary = spline.sample_track(cur_d_right)
+	var lateral_right: float = (player.global_position - samp_right["pos"]).dot(samp_right["right"])
+
+	player.set_touch_steer(0.0)
+
+	if lateral_left < -0.5 and lateral_right > 0.5:
+		_pass("Touch steering verified: left=%.2fm, right=+%.2fm" % [lateral_left, lateral_right])
+	else:
+		_fail("Touch steering failed: left=%.2fm (expected < -0.5), right=%.2fm (expected > 0.5)" % [lateral_left, lateral_right])
 
 
 func _collect_mesh_aabb(node: Node3D) -> AABB:
@@ -749,4 +824,38 @@ func _run_capture_showcase() -> void:
 					print("[CAPTURE] %s (err=%d) | %s" % [save_path, err, str(seg["label"])])
 
 	print("=== Cyber Rift Visual Showcase Capture DONE ===")
+	quit(0)
+
+
+func _run_capture_controls() -> void:
+	print("=== Cyber Rift Controls Screenshot Capture START ===")
+	var out_path: String = "C:/Users/Surya/.gemini/antigravity/brain/5ebb5348-9e54-4e02-87b4-37af7ea37326/autorun_aesthetic_controls.png"
+	var packed := load(SCENE_PATH) as PackedScene
+	if packed == null:
+		printerr("Failed to load " + SCENE_PATH)
+		quit(1)
+		return
+
+	var scene := packed.instantiate()
+	root.add_child(scene)
+	current_scene = scene
+
+	for _i in range(6):
+		await process_frame
+
+	var player := scene.get_node_or_null("Player") as PlayerController
+	var spline := scene.get_node_or_null("TrackSpline") as TrackSpline
+	var race_mgr := scene.get_node_or_null("RaceManager") as RaceManager
+	if race_mgr != null and race_mgr.state == RaceManager.RaceState.COUNTDOWN:
+		race_mgr._countdown_timer = 0.01
+
+	# Let player auto-run forward naturally for ~35 frames so rivals, HUD, and new controls are live
+	for _i in range(35):
+		await process_frame
+
+	var img: Image = root.get_texture().get_image()
+	if img != null:
+		var err: int = img.save_png(out_path)
+		print("[CAPTURE] %s (err=%d)" % [out_path, err])
+	print("=== Cyber Rift Controls Screenshot Capture DONE ===")
 	quit(0)

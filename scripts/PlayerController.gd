@@ -12,12 +12,15 @@ extends CharacterBody3D
 @onready var thruster_vfx_anchor: Node3D = $VisualRoot/ThrusterPack
 @onready var combat: CombatController = get_node_or_null("CombatController") as CombatController
 
+@export var auto_run_on_circuit: bool = true
+
 var racer_name: String = "RiftSurya"
 var portrait_path: String = "res://assets/ui/portraits/hero_surya.jpg"
 var minimap_color: Color = Color(0.15, 0.95, 1.0, 1.0)
 var magnet_timer: float = 0.0
 var coins_collected: int = 0
 
+var _spline: TrackSpline = null
 var _facing_yaw_rad: float = 0.0
 var _slide_timer: float = 0.0
 var _current_collider_height: float = 1.8
@@ -31,6 +34,7 @@ var _is_telegraphing_attack: bool = false
 
 # Mobile touch input state
 var _touch_move: Vector2 = Vector2.ZERO
+var _touch_steer_x: float = 0.0
 var _touch_jump_queued: bool = false
 var _touch_slide_held: bool = false
 var _touch_beam_held: bool = false
@@ -51,6 +55,11 @@ func _ready() -> void:
 	add_to_group("combat_racer")
 	if not _is_mobile_touch():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var cur_scene := get_tree().current_scene
+	if cur_scene != null:
+		_spline = cur_scene.get_node_or_null("TrackSpline") as TrackSpline
+	if _spline == null and get_parent() != null:
+		_spline = get_parent().get_node_or_null("TrackSpline") as TrackSpline
 	_current_collider_height = sm.standing_collider_height
 	_apply_collider_height(_current_collider_height)
 
@@ -84,24 +93,50 @@ func _physics_process(dt: float) -> void:
 	var wants_jump: bool = false
 	var wants_slide: bool = false
 	var wants_beam: bool = false
+	var wish_dir: Vector3 = Vector3.ZERO
 
-	if not _controls_locked:
-		if _use_scripted_input:
-			move_input = _scripted_move.limit_length(1.0)
-			wants_jump = _scripted_jump_just_pressed
-			wants_slide = _scripted_slide_held
-		else:
-			var kb_move: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
-			move_input = _touch_move.limit_length(1.0) if _touch_move.length_squared() > kb_move.length_squared() else kb_move
+	var is_auto_run: bool = auto_run_on_circuit and _spline != null and not _use_scripted_input
+	if is_auto_run:
+		var closest_d: float = _spline.get_closest_offset(global_position)
+		var track_f: Dictionary = _spline.sample_track(closest_d)
+		var track_fwd: Vector3 = track_f["forward"]
+		track_fwd.y = 0.0
+		track_fwd = track_fwd.normalized() if track_fwd.length_squared() > 0.0001 else Vector3.FORWARD
+		var track_right: Vector3 = track_f["right"]
+		track_right.y = 0.0
+		track_right = track_right.normalized() if track_right.length_squared() > 0.0001 else Vector3.RIGHT
+
+		if camera_rig != null and camera_rig.has_method("set_track_forward_hint"):
+			camera_rig.call("set_track_forward_hint", track_fwd)
+
+		if not _controls_locked:
+			var kb_steer: float = Input.get_axis("move_left", "move_right")
+			var steer_x: float = _touch_steer_x if absf(_touch_steer_x) >= absf(kb_steer) else kb_steer
+			wish_dir = (track_fwd + track_right * (steer_x * 0.68)).normalized()
 			wants_jump = Input.is_action_just_pressed("jump") or _touch_jump_queued
-			wants_slide = Input.is_action_pressed("slide") or _touch_slide_held
+			wants_slide = Input.is_action_pressed("slide") or Input.is_action_pressed("move_backward") or _touch_slide_held
 			wants_beam = _touch_beam_held or (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) or Input.is_action_pressed("combat_beam")
 			_handle_combat_hotkeys()
+	else:
+		if camera_rig != null and camera_rig.has_method("set_track_forward_hint"):
+			camera_rig.call("set_track_forward_hint", Vector3.ZERO)
+		if not _controls_locked:
+			if _use_scripted_input:
+				move_input = _scripted_move.limit_length(1.0)
+				wants_jump = _scripted_jump_just_pressed
+				wants_slide = _scripted_slide_held
+			else:
+				var kb_move: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+				move_input = _touch_move.limit_length(1.0) if _touch_move.length_squared() > kb_move.length_squared() else kb_move
+				wants_jump = Input.is_action_just_pressed("jump") or _touch_jump_queued
+				wants_slide = Input.is_action_pressed("slide") or _touch_slide_held
+				wants_beam = _touch_beam_held or (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) or Input.is_action_pressed("combat_beam")
+				_handle_combat_hotkeys()
+		wish_dir = _compute_wish_dir(move_input)
 
 	if wants_jump:
 		sm.buffer_jump()
 
-	var wish_dir: Vector3 = _compute_wish_dir(move_input)
 	_update_state_transitions(wish_dir, wants_slide)
 
 	match sm.current_state:
@@ -189,6 +224,11 @@ func set_controls_locked(locked: bool) -> void:
 
 func set_touch_move(vec: Vector2) -> void:
 	_touch_move = vec
+	_touch_steer_x = clampf(vec.x, -1.0, 1.0)
+
+
+func set_touch_steer(x_val: float) -> void:
+	_touch_steer_x = clampf(x_val, -1.0, 1.0)
 
 
 func trigger_touch_jump() -> void:

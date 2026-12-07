@@ -34,7 +34,8 @@ signal camera_settings_changed
 @export var sprint_max_fov: float = 82.0
 @export var speed_for_max_fov: float = 20.0
 @export var look_ahead_scale: float = 0.22
-@export var chase_turn_assist: float = 1.65
+@export var chase_turn_assist: float = 1.85
+@export var track_align_smooth_time: float = 0.26
 @export var manual_look_override_sec: float = 1.60
 @export var chase_resume_blend_sec: float = 0.80
 
@@ -118,6 +119,9 @@ var _shake_time: float = 0.0
 var _shake_bias: Vector2 = Vector2.ZERO
 var _manual_look_cooldown: float = 0.0
 var _chase_blend_timer: float = 1.0
+var _track_forward_hint: Vector3 = Vector3.ZERO
+var _has_track_forward_hint: bool = false
+var _track_yaw_vel: float = 0.0
 
 # Telemetry exposed for DebugOverlay (F3) and Phase 1 verification
 var last_pos_delta_per_sec: float = 0.0
@@ -160,6 +164,7 @@ func add_look_delta_touch(relative_px: Vector2) -> void:
 func _apply_manual_look_px(relative_px: Vector2, sens_mult: float) -> void:
 	_manual_look_cooldown = manual_look_override_sec
 	_chase_blend_timer = 0.0
+	_track_yaw_vel = 0.0
 	var deg_scale: float = mouse_sensitivity_deg_per_px * sens_mult
 	_target_yaw_rad -= deg_to_rad(relative_px.x * deg_scale)
 	_target_pitch_rad -= deg_to_rad(relative_px.y * deg_scale)
@@ -171,10 +176,22 @@ func add_look_delta_stick(stick_input: Vector2, dt: float) -> void:
 		return
 	_manual_look_cooldown = manual_look_override_sec
 	_chase_blend_timer = 0.0
+	_track_yaw_vel = 0.0
 	var rate_rad: float = deg_to_rad(stick_sensitivity_deg_per_sec) * mouse_sensitivity * dt
 	_target_yaw_rad -= stick_input.x * rate_rad
 	_target_pitch_rad -= stick_input.y * rate_rad
 	_target_pitch_rad = clampf(_target_pitch_rad, deg_to_rad(pitch_min_deg), deg_to_rad(pitch_max_deg))
+
+
+func set_track_forward_hint(world_fwd: Vector3) -> void:
+	var flat := Vector3(world_fwd.x, 0.0, world_fwd.z)
+	if flat.length_squared() > 0.0001:
+		_track_forward_hint = flat.normalized()
+		_has_track_forward_hint = true
+	else:
+		_track_forward_hint = Vector3.ZERO
+		_has_track_forward_hint = false
+		_track_yaw_vel = 0.0
 
 
 func add_trauma(amount: float, world_impulse_dir: Vector3 = Vector3.ZERO) -> void:
@@ -291,19 +308,30 @@ func update_camera(dt: float, move_state: int, velocity: Vector3, lateral_accel:
 		target_fov = maxf(target_fov, boost_fov)
 		fov_smooth = boost_fov_time * smooth_scale
 
-	# 2. Smooth velocity-aligned turning around circuit curves, yielding immediately to manual look.
+	# 2. Smooth track-aligned / velocity-aligned turning around circuit curves, yielding immediately to manual look.
 	var manual_active: bool = _manual_look_cooldown > 0.0
 	if manual_active:
 		_manual_look_cooldown = maxf(0.0, _manual_look_cooldown - dt)
 		_chase_blend_timer = 0.0
+		_track_yaw_vel = 0.0
 	else:
 		_chase_blend_timer = minf(1.0, _chase_blend_timer + dt / maxf(chase_resume_blend_sec, 0.05))
-		if horiz_speed > 2.5 and chase_turn_assist > 0.0:
-			var vel_yaw: float = atan2(-velocity.x, -velocity.z)
-			var yaw_diff: float = angle_difference(_target_yaw_rad, vel_yaw)
-			var speed_weight: float = clampf((horiz_speed - 2.5) / 8.0, 0.0, 1.0)
-			var assist_rate: float = chase_turn_assist * _chase_blend_timer * speed_weight
-			_target_yaw_rad += yaw_diff * (1.0 - exp(-assist_rate * dt))
+		if chase_turn_assist > 0.0:
+			var resume_blend: float = _chase_blend_timer * _chase_blend_timer * (3.0 - 2.0 * _chase_blend_timer)
+			if _has_track_forward_hint:
+				var hint_yaw: float = atan2(-_track_forward_hint.x, -_track_forward_hint.z)
+				var assist_scale: float = maxf(chase_turn_assist / 1.85, 0.25)
+				var align_time: float = (track_align_smooth_time * smooth_scale) / maxf(resume_blend * assist_scale, 0.12)
+				var max_track_turn_rad: float = deg_to_rad(max_angular_velocity_deg * 0.75)
+				var align_res := smooth_damp_angle_rad(_target_yaw_rad, hint_yaw, _track_yaw_vel, align_time, max_track_turn_rad, dt)
+				_target_yaw_rad = align_res.x
+				_track_yaw_vel = align_res.y
+			elif horiz_speed > 2.5:
+				var vel_yaw: float = atan2(-velocity.x, -velocity.z)
+				var yaw_diff: float = angle_difference(_target_yaw_rad, vel_yaw)
+				var speed_weight: float = clampf((horiz_speed - 2.5) / 8.0, 0.0, 1.0)
+				var assist_rate: float = chase_turn_assist * resume_blend * speed_weight
+				_target_yaw_rad += yaw_diff * (1.0 - exp(-assist_rate * dt))
 
 	# 3. Clean, fast-decaying impact-only trauma (strictly zero when idle).
 	if _trauma > 0.001 and shake_intensity > 0.001:
