@@ -1,6 +1,9 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/CameraRig.gd" id="1_camrig"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_cam"]
+radius = 0.24
 
 [node name="CameraRig" type="Node3D"]
 script = ExtResource("1_camrig")
@@ -10,11 +13,12 @@ script = ExtResource("1_camrig")
 [node name="PitchPivot" type="Node3D" parent="YawPivot"]
 
 [node name="SpringArm3D" type="SpringArm3D" parent="YawPivot/PitchPivot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.15, 0)
 collision_mask = 1
-spring_length = 5.0
+shape = SubResource("SphereShape3D_cam")
+spring_length = 5.2
+margin = 0.2
 
 [node name="Camera3D" type="Camera3D" parent="YawPivot/PitchPivot/SpringArm3D"]
 current = true
 fov = 70.0
-

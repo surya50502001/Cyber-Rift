@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/Player.tscn" id="1_player"]
 [ext_resource type="PackedScene" path="res://ui/HUD.tscn" id="2_hud"]
@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://scripts/combat/CombatVFXManager.gd" id="8_vfx"]
 [ext_resource type="Script" path="res://scripts/world/RaceManager.gd" id="9_race"]
 [ext_resource type="Shader" path="res://shaders/npr/npr_sky.gdshader" id="10_sky"]
+[ext_resource type="Script" path="res://ui/CameraSettingsPanel.gd" id="11_cam_settings"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sunset_sky"]
 shader = ExtResource("10_sky")
@@ -104,3 +105,9 @@ theme_override_constants/margin_bottom = 6
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Loading..."
+
+[node name="CameraSettingsPanel" type="CanvasLayer" parent="."]
+layer = 4
+script = ExtResource("11_cam_settings")
+player_path = NodePath("../Player")
+start_visible = false

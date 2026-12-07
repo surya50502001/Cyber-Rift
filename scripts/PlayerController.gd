@@ -214,6 +214,22 @@ func on_combat_damaged(_damage: float, knockback: Vector3) -> void:
 		camera_rig.add_trauma(0.36, knockback)
 
 
+func on_obstacle_hazard_hit(damage: float, knockback: Vector3, shake_strength: float, hit_pos: Vector3) -> void:
+	if combat != null:
+		var was_shielded: bool = combat.is_shielded()
+		combat.receive_hit(damage, knockback, hit_pos, damage >= 18.0)
+		if not was_shielded and camera_rig != null and shake_strength > 0.36:
+			camera_rig.add_trauma(shake_strength - 0.36, knockback)
+		return
+	if char_loader != null:
+		char_loader.trigger_hit_flinch()
+	if knockback.length_squared() > 0.01:
+		velocity += Vector3(knockback.x * 0.45, maxf(knockback.y, 2.0), knockback.z * 0.45)
+		_knockback_vel = Vector3(knockback.x * 0.55, 0.0, knockback.z * 0.55)
+	if camera_rig != null and shake_strength > 0.0:
+		camera_rig.add_trauma(shake_strength, knockback)
+
+
 func receive_mystery_powerup(p_type: int, banner_text: String) -> void:
 	match p_type:
 		MysteryCrate.PowerUpType.SPEED_SURGE:

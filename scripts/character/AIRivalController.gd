@@ -1,11 +1,11 @@
 class_name AIRivalController
 extends CharacterBody3D
-## Reactive AI Rival Cyborg Runner (Addition #2):
-## - Follows TrackSpline with dynamic lane weaving & rubber-band pacing
-## - Dodges laterally when locked-on or taking fire
-## - Activates Hex Energy Shield under pressure
-## - Telegraphs attacks (0.48s glowing charge) before firing Plasma Beam or Blade Slash
-## - Plays stagger reaction on knockback and fires a recovery thruster surge back onto track
+## Reactive AI Rival Cyborg Runner:
+## - Follows TrackSpline with dynamic lane weaving & obstacle-aware navigation
+## - Detects upcoming obstacles (group proximity + forward raycast whiskers), steers into open lanes,
+##   jumps over Electric Floors & Collapsing Roads, slides under Laser Gates, and paces Mechanical Doors
+## - Smoothly recovers if impeded so rivals never get permanently stuck on containers or doors
+## - Dodges laterally when locked-on, activates Hex Energy Shield under pressure, and telegraphs attacks
 
 enum AIState {
 	RACING,
@@ -43,6 +43,20 @@ var _knockback_vel: Vector3 = Vector3.ZERO
 var _is_telegraphing_attack: bool = false
 var _rng := RandomNumberGenerator.new()
 
+# Obstacle navigation, jumping, sliding & stuck-recovery state
+var _col_shape: CollisionShape3D = null
+var _capsule: CapsuleShape3D = null
+var _ai_jump_cooldown: float = 0.0
+var _ai_slide_timer: float = 0.0
+var _pending_jump_vel: float = 0.0
+var _obstacle_lane_override: float = 0.0
+var _has_obstacle_lane_override: bool = false
+var _door_speed_mult: float = 1.0
+var _stuck_check_accum: float = 0.0
+var _stuck_timer: float = 0.0
+var _last_progress_dist: float = 0.0
+var _stuck_hop_done: bool = false
+
 
 func _ready() -> void:
 	_rng.randomize()
@@ -51,13 +65,13 @@ func _ready() -> void:
 	collision_mask = 1
 	floor_max_angle = 0.87
 
-	var col := CollisionShape3D.new()
-	var cap := CapsuleShape3D.new()
-	cap.radius = 0.40
-	cap.height = 1.80
-	col.shape = cap
-	col.position.y = 0.90
-	add_child(col)
+	_col_shape = CollisionShape3D.new()
+	_capsule = CapsuleShape3D.new()
+	_capsule.radius = 0.40
+	_capsule.height = 1.80
+	_col_shape.shape = _capsule
+	_col_shape.position.y = 0.90
+	add_child(_col_shape)
 
 	char_loader = RiggedCharacterLoader.new()
 	char_loader.character_id = character_id
@@ -78,6 +92,10 @@ func set_controls_locked(locked: bool) -> void:
 	controls_locked = locked
 	if locked and combat != null:
 		combat.set_telegraph_glow(false)
+	if not locked and spline != null:
+		_last_progress_dist = spline.get_closest_offset(global_position)
+		_stuck_timer = 0.0
+		_stuck_hop_done = false
 
 
 func _physics_process(dt: float) -> void:
@@ -88,6 +106,11 @@ func _physics_process(dt: float) -> void:
 		_dodge_cooldown = maxf(0.0, _dodge_cooldown - dt)
 	if _attack_cooldown > 0.0:
 		_attack_cooldown = maxf(0.0, _attack_cooldown - dt)
+	if _ai_jump_cooldown > 0.0:
+		_ai_jump_cooldown = maxf(0.0, _ai_jump_cooldown - dt)
+	if _ai_slide_timer > 0.0:
+		_ai_slide_timer = maxf(0.0, _ai_slide_timer - dt)
+	_update_slide_capsule()
 
 	if controls_locked:
 		velocity = Vector3(0.0, velocity.y - 28.0 * dt if not is_on_floor() else -0.2, 0.0)
@@ -100,11 +123,19 @@ func _physics_process(dt: float) -> void:
 
 	# Compute spline navigation target slightly ahead on circuit
 	track_distance = spline.get_closest_offset(global_position)
-	var look_ahead_d: float = track_distance + 5.5
+	var f_here: Dictionary = spline.sample_track(track_distance)
+	var look_ahead_d: float = track_distance + 6.0
 	var f_ahead: Dictionary = spline.sample_track(look_ahead_d)
 
-	var lane_lerp_rate: float = 9.5 if _ai_state == AIState.DODGING else (5.5 if _ai_state == AIState.RECOVERING else 3.2)
-	_current_lane = lerpf(_current_lane, _target_lane, clampf(lane_lerp_rate * dt, 0.0, 1.0))
+	# Scan upcoming dedicated obstacles + forward whiskers
+	_scan_upcoming_obstacles(f_here)
+	_check_forward_whiskers(f_here)
+
+	var active_target_lane: float = _obstacle_lane_override if _has_obstacle_lane_override else _target_lane
+	active_target_lane = clampf(active_target_lane, -6.0, 6.0)
+
+	var lane_lerp_rate: float = 9.5 if (_ai_state == AIState.DODGING or _has_obstacle_lane_override) else (6.0 if _ai_state == AIState.RECOVERING else 3.4)
+	_current_lane = lerpf(_current_lane, active_target_lane, clampf(lane_lerp_rate * dt, 0.0, 1.0))
 	var desired_pt: Vector3 = f_ahead["pos"] + f_ahead["right"] * _current_lane
 
 	var to_desired: Vector3 = desired_pt - global_position
@@ -115,22 +146,29 @@ func _physics_process(dt: float) -> void:
 		flat_dir = f_ahead["forward"]
 
 	var speed_mult: float = combat.get_speed_multiplier() if combat != null else 1.0
+	speed_mult *= _door_speed_mult
 	if _ai_state == AIState.RECOVERING:
 		speed_mult *= 1.24 # Post-hit recovery thruster surge!
 	elif _ai_state == AIState.DODGING:
 		speed_mult *= 1.15
 	elif _ai_state == AIState.STAGGERED:
 		speed_mult *= 0.45
+	elif _ai_slide_timer > 0.0:
+		speed_mult *= 1.08
 
 	var target_spd: float = base_cruise_speed * speed_mult
 	var horiz_vel := Vector3(velocity.x, 0.0, velocity.z)
 	if _ai_state == AIState.STAGGERED:
 		horiz_vel = horiz_vel.move_toward(flat_dir * target_spd, 14.0 * dt)
 	else:
-		horiz_vel = horiz_vel.move_toward(flat_dir * target_spd, 28.0 * dt)
+		horiz_vel = horiz_vel.move_toward(flat_dir * target_spd, 30.0 * dt)
 
 	var vy: float = velocity.y
-	if not is_on_floor():
+	if _pending_jump_vel > 0.0 and is_on_floor():
+		vy = _pending_jump_vel
+		_pending_jump_vel = 0.0
+		_ai_jump_cooldown = 0.72
+	elif not is_on_floor():
 		vy = maxf(vy - 28.0 * dt, -36.0)
 	else:
 		vy = -0.35
@@ -154,9 +192,14 @@ func _physics_process(dt: float) -> void:
 		combat.step_combat(dt, flat_dir, wants_beam)
 
 	if char_loader != null:
-		var anim_state: int = MovementStateMachine.State.AIR if not is_on_floor() else MovementStateMachine.State.RUN
+		var anim_state: int = MovementStateMachine.State.AIR if not is_on_floor() else (
+			MovementStateMachine.State.SLIDE if _ai_slide_timer > 0.0 else MovementStateMachine.State.RUN
+		)
 		var boost_vis: bool = (_ai_state == AIState.RECOVERING or _ai_state == AIState.DODGING)
 		char_loader.update_animation(dt, anim_state, velocity, 0.0, boost_vis)
+
+	# Stuck detection & smooth recovery
+	_update_stuck_recovery(dt, f_here)
 
 	# Safety respawn onto track if knocked off the elevated highway
 	if global_position.y < -15.0:
@@ -166,13 +209,185 @@ func _physics_process(dt: float) -> void:
 		_enter_ai_state(AIState.RECOVERING, 0.85)
 
 
+func _update_slide_capsule() -> void:
+	if _capsule == null or _col_shape == null:
+		return
+	var target_h: float = 0.88 if _ai_slide_timer > 0.0 else 1.80
+	if absf(_capsule.height - target_h) > 0.01:
+		_capsule.height = target_h
+		_col_shape.position.y = target_h * 0.5
+
+
+func _trigger_ai_jump(jump_speed: float = 11.2) -> void:
+	if _ai_jump_cooldown <= 0.0 and is_on_floor():
+		_pending_jump_vel = jump_speed
+
+
+func _scan_upcoming_obstacles(f_here: Dictionary) -> void:
+	_has_obstacle_lane_override = false
+	_door_speed_mult = 1.0
+
+	var tree := get_tree()
+	if tree == null:
+		return
+	var obstacles: Array = tree.get_nodes_in_group("track_obstacle")
+	if obstacles.is_empty():
+		return
+
+	var fwd: Vector3 = f_here["forward"]
+	var right: Vector3 = f_here["right"]
+	var track_pos: Vector3 = f_here["pos"]
+	var my_lat: float = (global_position - track_pos).dot(right)
+
+	var closest_steer_dist: float = 999.0
+
+	for obs_node in obstacles:
+		var obs := obs_node as Node3D
+		if obs == null or not is_instance_valid(obs):
+			continue
+		var to_obs: Vector3 = obs.global_position - global_position
+		var ahead: float = to_obs.dot(fwd)
+		if ahead < -1.5 or ahead > 20.0:
+			continue
+		# Ignore obstacles on a distant curve branch
+		if to_obs.length_squared() > 484.0:
+			continue
+
+		var obs_lat: float = (obs.global_position - track_pos).dot(right)
+		var lat_gap: float = absf(my_lat - obs_lat)
+
+		# 1. Laser Gate -> slide underneath!
+		if obs.is_in_group("obstacle_laser_gate"):
+			if ahead > -0.5 and ahead < 8.5 and lat_gap < 7.8:
+				_ai_slide_timer = maxf(_ai_slide_timer, 0.55)
+			continue
+
+		# 2. Mechanical Door -> steer to center gap and pace if closed
+		if obs.is_in_group("obstacle_mechanical_door"):
+			if ahead > 0.0 and ahead < 18.0:
+				if ahead < closest_steer_dist:
+					closest_steer_dist = ahead
+					_obstacle_lane_override = clampf(my_lat, -2.4, 2.4)
+					_has_obstacle_lane_override = true
+				var door_open: bool = true
+				if obs.has_method("is_open"):
+					door_open = bool(obs.call("is_open"))
+				if not door_open and ahead > 1.2 and ahead < 7.5:
+					_door_speed_mult = 0.28
+			continue
+
+		# 3. Electric Floor & Collapsing Road -> jump over or steer around!
+		if obs.is_in_group("obstacle_electric_floor") or obs.is_in_group("obstacle_collapsing_road"):
+			if ahead > 0.2 and ahead < 7.8 and lat_gap < 4.2:
+				_trigger_ai_jump(11.4)
+			if ahead > 3.5 and ahead < 16.0 and lat_gap < 4.0 and ahead < closest_steer_dist:
+				closest_steer_dist = ahead
+				_obstacle_lane_override = -5.2 if obs_lat >= 0.0 else 5.2
+				_has_obstacle_lane_override = true
+			continue
+
+		# 4. Cargo Container -> steer cleanly into the open lane (or vault if very close)
+		if obs.is_in_group("obstacle_cargo_container"):
+			if ahead > -0.5 and ahead < 16.5 and lat_gap < 4.0:
+				if ahead < closest_steer_dist:
+					closest_steer_dist = ahead
+					_obstacle_lane_override = -5.0 if obs_lat >= 0.0 else 5.0
+					_has_obstacle_lane_override = true
+				if ahead < 4.0 and lat_gap < 2.6:
+					_trigger_ai_jump(10.8)
+			continue
+
+		# 5. Rotating Blades, Crushing Pistons, Falling Structures -> steer to wider open flank
+		if obs.is_in_group("obstacle_rotating_blades") or obs.is_in_group("obstacle_crushing_piston") or obs.is_in_group("obstacle_falling_structure"):
+			if ahead > -0.5 and ahead < 16.0 and lat_gap < 4.6 and ahead < closest_steer_dist:
+				closest_steer_dist = ahead
+				_obstacle_lane_override = -5.2 if obs_lat >= 0.0 else 5.2
+				_has_obstacle_lane_override = true
+			continue
+
+
+func _check_forward_whiskers(f_here: Dictionary) -> void:
+	if _has_obstacle_lane_override:
+		return
+	var world := get_world_3d()
+	if world == null:
+		return
+	var space := world.direct_space_state
+	if space == null:
+		return
+
+	var fwd: Vector3 = f_here["forward"]
+	var right: Vector3 = f_here["right"]
+	var origin: Vector3 = global_position + Vector3(0.0, 0.95, 0.0)
+
+	var q_center := PhysicsRayQueryParameters3D.create(origin, origin + fwd * 6.5, 1, [get_rid()])
+	var hit_c: Dictionary = space.intersect_ray(q_center)
+	if hit_c.is_empty():
+		return
+
+	# Something solid is directly ahead — probe left and right whiskers to pick clear lane
+	var dir_left: Vector3 = (fwd - right * 0.42).normalized()
+	var dir_right: Vector3 = (fwd + right * 0.42).normalized()
+	var hit_l: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, origin + dir_left * 6.0, 1, [get_rid()]))
+	var hit_r: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, origin + dir_right * 6.0, 1, [get_rid()]))
+
+	var my_lat: float = (global_position - f_here["pos"]).dot(right)
+	if hit_l.is_empty() and not hit_r.is_empty():
+		_obstacle_lane_override = clampf(my_lat - 4.0, -5.6, 5.6)
+		_has_obstacle_lane_override = true
+	elif hit_r.is_empty() and not hit_l.is_empty():
+		_obstacle_lane_override = clampf(my_lat + 4.0, -5.6, 5.6)
+		_has_obstacle_lane_override = true
+	else:
+		_obstacle_lane_override = -4.8 if my_lat >= 0.0 else 4.8
+		_has_obstacle_lane_override = true
+
+
+func _update_stuck_recovery(dt: float, f_here: Dictionary) -> void:
+	_stuck_check_accum += dt
+	if _stuck_check_accum < 0.25:
+		return
+	var step_dt: float = _stuck_check_accum
+	_stuck_check_accum = 0.0
+
+	var delta_d: float = track_distance - _last_progress_dist
+	# Handle spline wraparound
+	if delta_d < -spline.loop_length * 0.5:
+		delta_d += spline.loop_length
+	elif delta_d > spline.loop_length * 0.5:
+		delta_d -= spline.loop_length
+	_last_progress_dist = track_distance
+
+	if delta_d < 0.45 and _door_speed_mult > 0.5:
+		_stuck_timer += step_dt
+		if _stuck_timer >= 1.25 and not _stuck_hop_done:
+			_stuck_hop_done = true
+			var my_lat: float = (global_position - f_here["pos"]).dot(f_here["right"])
+			_target_lane = -4.6 if my_lat >= 0.0 else 4.6
+			_trigger_ai_jump(10.5)
+			_enter_ai_state(AIState.RECOVERING, 0.9)
+		elif _stuck_timer >= 2.6:
+			# Smooth forward track nudge onto clear centerline so rival never stays wedged
+			var recover_f: Dictionary = spline.sample_track(track_distance + 4.0)
+			global_position = recover_f["pos"] + Vector3(0.0, 0.75, 0.0)
+			velocity = recover_f["forward"] * (base_cruise_speed * 0.7)
+			_current_lane = 0.0
+			_target_lane = clampf(preferred_lane, -4.5, 4.5)
+			_stuck_timer = 0.0
+			_stuck_hop_done = false
+			_enter_ai_state(AIState.RECOVERING, 0.85)
+	else:
+		_stuck_timer = maxf(0.0, _stuck_timer - step_dt * 1.5)
+		if _stuck_timer <= 0.1:
+			_stuck_hop_done = false
+
+
 func _evaluate_reactive_ai(dt: float) -> void:
 	if _state_timer > 0.0:
 		_state_timer -= dt
 		if _state_timer <= 0.0:
 			match _ai_state:
 				AIState.STAGGERED:
-					# Automatically fire post-hit recovery thruster back onto ideal lane!
 					_target_lane = clampf(preferred_lane, -4.8, 4.8)
 					_enter_ai_state(AIState.RECOVERING, 0.85)
 				AIState.TELEGRAPHING:
@@ -283,4 +498,3 @@ func get_head_nameplate_pos() -> Vector3:
 
 func _get_facing_dir() -> Vector3:
 	return Vector3(-sin(_facing_yaw), 0.0, -cos(_facing_yaw)).normalized()
-
