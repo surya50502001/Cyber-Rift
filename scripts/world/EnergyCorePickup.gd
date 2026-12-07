@@ -32,3 +32,4 @@ func _on_body_entered(body: Node3D) -> void:
 	if rm != null:
 		rm.add_credits(credit_value)
 	queue_free()
+

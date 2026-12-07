@@ -124,9 +124,9 @@ func can_transition(to_state: State, on_floor: bool, log_on_fail: bool = true) -
 		if log_on_fail:
 			_reject(to_state, "SLIDE requires ground contact")
 		return false
-	if to_state == State.WALLRUN:
+	if to_state == State.WALLRUN and on_floor:
 		if log_on_fail:
-			_reject(to_state, "WALLRUN physics deferred past Phase 1")
+			_reject(to_state, "WALLRUN requires airborne wall contact")
 		return false
 	return true
 

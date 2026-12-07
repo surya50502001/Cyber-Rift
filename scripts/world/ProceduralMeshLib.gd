@@ -159,6 +159,182 @@ static func create_energy_core_mesh(radius: float = 0.45) -> ArrayMesh:
 	], 6, false, false)
 
 
+static func create_ribbon_road_along_curve(spline: TrackSpline, width: float = 16.0, thickness: float = 1.4, samples: int = 180) -> ArrayMesh:
+	# Builds a continuous closed-loop elevated cyberpunk highway with UV.x=[0..1] across width & UV.y=distance_m
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+
+	var hw: float = width * 0.5
+	var bev: float = 0.85
+	var frames: Array = []
+	for i in range(samples + 1):
+		var dist: float = (float(i) / float(samples)) * spline.loop_length
+		var f: Dictionary = spline.sample_track(dist)
+		f["dist"] = dist
+		frames.append(f)
+
+	for i in range(samples):
+		var f0: Dictionary = frames[i]
+		var f1: Dictionary = frames[i + 1]
+		var c0: Vector3 = f0["pos"]
+		var c1: Vector3 = f1["pos"]
+		var r0: Vector3 = f0["right"]
+		var r1: Vector3 = f1["right"]
+		var u0: Vector3 = f0["up"]
+		var u1: Vector3 = f1["up"]
+		var v0: float = float(f0["dist"])
+		var v1: float = float(f1["dist"])
+
+		var tl0: Vector3 = c0 - r0 * hw
+		var tr0: Vector3 = c0 + r0 * hw
+		var tl1: Vector3 = c1 - r1 * hw
+		var tr1: Vector3 = c1 + r1 * hw
+
+		var bl0: Vector3 = c0 - r0 * (hw - bev) - u0 * thickness
+		var br0: Vector3 = c0 + r0 * (hw - bev) - u0 * thickness
+		var bl1: Vector3 = c1 - r1 * (hw - bev) - u1 * thickness
+		var br1: Vector3 = c1 + r1 * (hw - bev) - u1 * thickness
+
+		# Top glossy road deck (normal = +up)
+		_add_uv_quad(st, tl0, tl1, tr1, tr0, Vector2(0.0, v0), Vector2(0.0, v1), Vector2(1.0, v1), Vector2(1.0, v0))
+		# Left beveled hull skirt
+		_add_uv_quad(st, bl0, bl1, tl1, tl0, Vector2(0.0, v0), Vector2(0.0, v1), Vector2(0.1, v1), Vector2(0.1, v0))
+		# Right beveled hull skirt
+		_add_uv_quad(st, tr0, tr1, br1, br0, Vector2(0.9, v0), Vector2(0.9, v1), Vector2(1.0, v1), Vector2(1.0, v0))
+		# Underside deck
+		_add_uv_quad(st, br0, br1, bl1, bl0, Vector2(0.2, v0), Vector2(0.2, v1), Vector2(0.8, v1), Vector2(0.8, v0))
+
+	st.generate_normals()
+	return st.commit()
+
+
+static func create_ribbon_guardrail(spline: TrackSpline, lateral_offset: float, rail_w: float = 0.45, rail_h: float = 0.82, samples: int = 180) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	var hw: float = rail_w * 0.5
+
+	var frames: Array = []
+	for i in range(samples + 1):
+		var dist: float = (float(i) / float(samples)) * spline.loop_length
+		frames.append(spline.sample_track(dist))
+
+	for i in range(samples):
+		var f0: Dictionary = frames[i]
+		var f1: Dictionary = frames[i + 1]
+		var b0: Vector3 = f0["pos"] + f0["right"] * lateral_offset
+		var b1: Vector3 = f1["pos"] + f1["right"] * lateral_offset
+		var r0: Vector3 = f0["right"]
+		var r1: Vector3 = f1["right"]
+		var u0: Vector3 = f0["up"]
+		var u1: Vector3 = f1["up"]
+
+		var bl0: Vector3 = b0 - r0 * hw
+		var br0: Vector3 = b0 + r0 * hw
+		var tl0: Vector3 = b0 - r0 * (hw * 0.72) + u0 * rail_h
+		var tr0: Vector3 = b0 + r0 * (hw * 0.72) + u0 * rail_h
+
+		var bl1: Vector3 = b1 - r1 * hw
+		var br1: Vector3 = b1 + r1 * hw
+		var tl1: Vector3 = b1 - r1 * (hw * 0.72) + u1 * rail_h
+		var tr1: Vector3 = b1 + r1 * (hw * 0.72) + u1 * rail_h
+
+		_add_quad(st, tl0, tl1, tr1, tr0)
+		_add_quad(st, bl0, bl1, tl1, tl0)
+		_add_quad(st, tr0, tr1, br1, br0)
+
+	st.generate_normals()
+	return st.commit()
+
+
+static func create_circular_mech_portal(inner_radius: float = 8.4, tube_radius: float = 1.25, arc_segments: int = 28) -> ArrayMesh:
+	# Iconic segmented Circular Mechanical Ring Portal from Reference Image 2
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+
+	var ring_sides: int = 8
+	var rings: Array = []
+	var center_y: float = inner_radius * 0.72
+
+	for i in range(arc_segments + 1):
+		var a: float = lerpf(-PI * 0.62, PI * 0.62, float(i) / float(arc_segments))
+		var cx: float = sin(a) * inner_radius
+		var cy: float = center_y + cos(a) * inner_radius
+		var center := Vector3(cx, cy, 0.0)
+		var radial := Vector3(sin(a), cos(a), 0.0).normalized()
+		var fwd := Vector3(0.0, 0.0, 1.0)
+		# Mechanical armored rib modulation every 3rd segment
+		var seg_scale: float = 1.18 if (i % 3 == 0) else 0.94
+
+		var pts := PackedVector3Array()
+		for s in range(ring_sides):
+			var sa: float = TAU * float(s) / float(ring_sides)
+			var off: Vector3 = radial * (cos(sa) * tube_radius * seg_scale) + fwd * (sin(sa) * tube_radius * 1.35 * seg_scale)
+			pts.append(center + off)
+		rings.append(pts)
+
+	for i in range(arc_segments):
+		var ra: PackedVector3Array = rings[i]
+		var rb: PackedVector3Array = rings[i + 1]
+		for s in range(ring_sides):
+			var sn: int = (s + 1) % ring_sides
+			_add_quad(st, ra[s], rb[s], rb[sn], ra[sn])
+
+	st.generate_normals()
+	return st.commit()
+
+
+static func create_mystery_crate_mesh(size: float = 1.45) -> ArrayMesh:
+	var h: float = size * 0.5
+	return HumanoidMeshBuilder.build_loft([
+		{"y": 0.0, "rx": h * 0.86, "rz": h * 0.86},
+		{"y": size * 0.12, "rx": h * 1.05, "rz": h * 1.05},
+		{"y": size * 0.88, "rx": h * 1.05, "rz": h * 1.05},
+		{"y": size, "rx": h * 0.86, "rz": h * 0.86},
+	], 8, true, true)
+
+
+static func create_lightning_coin_mesh(radius: float = 0.48, thickness: float = 0.14) -> ArrayMesh:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = thickness
+	mesh.radial_segments = 16
+	var st := SurfaceTool.new()
+	st.create_from(mesh, 0)
+	var arr := ArrayMesh.new()
+	# Rotate disc 90 deg around X so coin stands upright facing along track
+	var xform := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)
+	st.commit(arr)
+	var st2 := SurfaceTool.new()
+	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st2.append_from(arr, 0, xform)
+	st2.generate_normals()
+	return st2.commit()
+
+
+static func _add_uv_quad(
+	st: SurfaceTool,
+	p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3,
+	uv0: Vector2, uv1: Vector2, uv2: Vector2, uv3: Vector2
+) -> void:
+	st.set_uv(uv0)
+	st.add_vertex(p0)
+	st.set_uv(uv1)
+	st.add_vertex(p1)
+	st.set_uv(uv2)
+	st.add_vertex(p2)
+
+	st.set_uv(uv0)
+	st.add_vertex(p0)
+	st.set_uv(uv2)
+	st.add_vertex(p2)
+	st.set_uv(uv3)
+	st.add_vertex(p3)
+
+
 static func _extrude_profile_z(profile: Array[Vector2], length: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -235,3 +411,4 @@ static func _add_quad(st: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, p3
 	st.add_vertex(p0)
 	st.add_vertex(p2)
 	st.add_vertex(p3)
+

@@ -52,3 +52,4 @@ void light() {
 	float spec = smoothstep(0.86, 0.94, max(dot(NORMAL, half_vec), 0.0));
 	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * spec * 0.32;
 }
+

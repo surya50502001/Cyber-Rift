@@ -526,3 +526,4 @@ func _add_finish_portal(pos: Vector3, span: float) -> void:
 	col.shape = box
 	col.position = Vector3(0.0, 4.75, 0.0)
 	portal.add_child(col)
+

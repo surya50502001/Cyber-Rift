@@ -18,3 +18,4 @@ func _physics_process(dt: float) -> void:
 	_time += dt * cycle_speed
 	var t: float = sin(_time + phase_offset)
 	position = _origin + move_offset * t
+

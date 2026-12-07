@@ -9,8 +9,9 @@ uniform vec4 top_color : source_color = vec4(0.28, 0.24, 0.52, 1.0);
 uniform vec4 shadow_tint : source_color = vec4(0.12, 0.09, 0.28, 1.0);
 uniform vec4 window_color_a : source_color = vec4(0.15, 0.94, 1.0, 1.0);
 uniform vec4 window_color_b : source_color = vec4(1.0, 0.34, 0.72, 1.0);
-uniform float window_density : hint_range(0.0, 1.0) = 0.65;
-uniform float window_emission : hint_range(0.0, 5.0) = 1.8;
+uniform vec4 sunset_rim_color : source_color = vec4(1.0, 0.56, 0.36, 1.0);
+uniform float window_density : hint_range(0.0, 1.0) = 0.36;
+uniform float window_emission : hint_range(0.0, 5.0) = 1.25;
 uniform float height_grad_max : hint_range(4.0, 80.0) = 36.0;
 uniform float panel_size : hint_range(1.0, 12.0) = 4.0;
 uniform float enable_windows : hint_range(0.0, 1.0) = 1.0;
@@ -57,8 +58,8 @@ void fragment() {
 	ROUGHNESS = mix(0.55, 0.18, lit_mask);
 	METALLIC = 0.22;
 
-	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.5);
-	EMISSION = win_col * lit_mask * window_emission + top_color.rgb * fresnel * 0.28;
+	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.4);
+	EMISSION = win_col * lit_mask * window_emission + mix(top_color.rgb, sunset_rim_color.rgb, h_t) * fresnel * 0.22;
 }
 
 void light() {
@@ -70,3 +71,4 @@ void light() {
 	vec3 tint = mix(shadow_tint.rgb, vec3(1.0), band1);
 	DIFFUSE_LIGHT += ALBEDO * tint * LIGHT_COLOR * ATTENUATION * lit * 0.85;
 }
+

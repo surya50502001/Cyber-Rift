@@ -1,74 +1,104 @@
-# Node Path: Test_CityBlock/DebugOverlay
-# Scene Tree: Test_CityBlock/DebugOverlay
+# Node Path: NeonDistrictCircuit/DebugOverlay (or Test_CityBlock/DebugOverlay)
+# Scene Tree: NeonDistrictCircuit/DebugOverlay
 class_name DebugOverlay
 extends CanvasLayer
+## Empirical WebGL & Desktop Telemetry Profiler + Quality Tier Scaler (F3 Toggle | F2 Quality Preset).
+## Preserves set_status_banner() for Phase1Verification.gd compatibility.
 
 @export var player_path: NodePath = NodePath("../Player")
+@export var start_visible: bool = false
 
 @onready var panel: PanelContainer = $PanelContainer
 @onready var label: Label = $PanelContainer/MarginContainer/DebugLabel
 
 var _player: PlayerController = null
 var _status_banner: String = ""
+var _mobile_balanced_preset: bool = false
+var _frame_ms_samples: PackedFloat32Array = PackedFloat32Array()
+var _sample_cursor: int = 0
+const SAMPLE_WINDOW: int = 90
 
 
 func _ready() -> void:
 	_player = get_node_or_null(player_path) as PlayerController
-	panel.visible = true
+	_frame_ms_samples.resize(SAMPLE_WINDOW)
+	_frame_ms_samples.fill(16.67)
+	panel.visible = start_visible
+
+	# Auto-enable balanced mobile preset on touch web browsers for smooth mobile frame times
+	if OS.has_feature("web_android") or OS.has_feature("web_ios"):
+		_apply_quality_preset(true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_debug"):
 		panel.visible = not panel.visible
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F2:
+		_apply_quality_preset(not _mobile_balanced_preset)
+
+
+func _apply_quality_preset(mobile_balanced: bool) -> void:
+	_mobile_balanced_preset = mobile_balanced
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	var atmos := scene.get_node_or_null("HighwayAtmosphere")
+	if atmos != null and atmos.has_method("set_quality_mobile_balanced"):
+		atmos.call("set_quality_mobile_balanced", mobile_balanced)
+	var vfx := get_tree().get_first_node_in_group("combat_vfx_manager")
+	if vfx != null and vfx.has_method("set_quality_mobile_balanced"):
+		vfx.call("set_quality_mobile_balanced", mobile_balanced)
+	var sun := scene.get_node_or_null("SunLight") as DirectionalLight3D
+	if sun != null:
+		sun.shadow_enabled = not mobile_balanced
 
 
 func set_status_banner(text: String) -> void:
 	_status_banner = text
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if delta > 0.0:
+		_frame_ms_samples[_sample_cursor] = delta * 1000.0
+		_sample_cursor = (_sample_cursor + 1) % SAMPLE_WINDOW
+
 	if not panel.visible or _player == null:
 		return
+
+	var avg_ms: float = 0.0
+	var worst_ms: float = 0.0
+	for s: float in _frame_ms_samples:
+		avg_ms += s
+		worst_ms = maxf(worst_ms, s)
+	avg_ms /= float(SAMPLE_WINDOW)
+	var avg_fps: float = 1000.0 / maxf(avg_ms, 0.1)
+	var low_fps: float = 1000.0 / maxf(worst_ms, 0.1)
+
+	var draw_calls: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var primitives: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 
 	var sm: MovementStateMachine = _player.sm
 	var gear: GearComponent = _player.gear
 	var cam: CameraRig = _player.camera_rig
 	var vel: Vector3 = _player.velocity
 	var horiz_speed: float = Vector3(vel.x, 0.0, vel.z).length()
+	var preset_lbl: String = "MOBILE_BALANCED" if _mobile_balanced_preset else "HIGH"
 
-	var boost_tier: String = gear.get_boost_tier_label(horiz_speed, sm.top_speed)
 	var lines: PackedStringArray = [
-		"CYBER RIFT — Phase 2.1 Debug (Click canvas to look | F3 HUD | F4 §11 Check)",
-		"WASD Move | Space Jump | C/Ctrl Slide | Q/Shift Boost | E JumpGear | R Combat",
-		"State: %s (prev: %s) | OnFloor: %s" % [sm.get_state_name(), sm.get_state_name(sm.previous_state), str(_player.is_on_floor())],
-		"Gear: %s | TransformTimer: %.2fs | BehaviorActive: %s | Tier: %s" % [
-			gear.get_gear_name(),
-			gear.transform_timer,
-			str(gear.behavior_active),
-			boost_tier,
+		"CYBER RIFT — Empirical WebGL Telemetry (F3 Toggle | F2 Quality: %s)" % preset_lbl,
+		"FPS Avg: %.1f | 1%% Low: %.1f | Frame: %.2f ms | DrawCalls: %d | Prims: %d" % [
+			avg_fps, low_fps, avg_ms, draw_calls, primitives
 		],
-		"Two-Phase Guard: %s (violations=%d)" % [
-			"PASS" if gear.two_phase_violation_count == 0 else "FAIL",
-			gear.two_phase_violation_count,
+		"State: %s | OnFloor: %s | Speed: %.2f m/s | FOV: %.1f deg" % [
+			sm.get_state_name(), str(_player.is_on_floor()), horiz_speed, cam.camera.fov
 		],
-		"Speed: %.2f m/s (Horiz: %.2f m/s)" % [vel.length(), horiz_speed],
-		"Velocity: (%.2f, %.2f, %.2f)" % [vel.x, vel.y, vel.z],
-		"Camera FOV: %.2f deg | Delta/s: %.2f m/s, %.1f deg/s (FOV/frame: %.2f)" % [
-			cam.camera.fov,
-			cam.last_pos_delta_per_sec,
-			cam.last_rot_delta_per_sec,
-			cam.last_fov_delta_per_frame,
+		"Gear: %s (%s) | TwoPhaseViolations: %d | CamSnapViolations: %d" % [
+			gear.get_gear_name(), gear.get_phase_label(), gear.two_phase_violation_count, cam.snap_violation_count
 		],
-		"Timers -> Coyote: %.3fs | JumpBuf: %.3fs | SlideJumpBuf: %.3fs | GearQ: %.3fs" % [
-			sm.coyote_timer,
-			sm.jump_buffer_timer,
-			sm.slide_jump_buffer_timer,
-			gear.queue_timer,
-		],
-		"Snap Violations: %d | Rejected Transitions: %d" % [cam.snap_violation_count, sm.invalid_transition_count],
 	]
+	if _player.char_loader != null:
+		lines.append("Character Rig: %s" % ("Imported .glb" if _player.char_loader.is_using_glb else "Dev Proxy (awaiting assets/characters/*.glb)"))
 	if not _status_banner.is_empty():
 		lines.append(_status_banner)
 
 	label.text = "\n".join(lines)
-

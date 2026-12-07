@@ -33,3 +33,4 @@ func _on_body_entered(body: Node3D) -> void:
 			rm.register_checkpoint(checkpoint_index, global_position + Vector3(0.0, 0.6, 2.0))
 	if _holo_mesh != null and _holo_mesh.material_override is ShaderMaterial:
 		(_holo_mesh.material_override as ShaderMaterial).set_shader_parameter("holo_color", Color(1.0, 0.86, 0.2, 1.0))
+

@@ -36,19 +36,19 @@ void fragment() {
 
 	// View-dependent Fresnel rim light (gives strong Subway Surfers / Hi-Fi Rush silhouette pop)
 	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), rim_power);
-	EMISSION = emission_color.rgb * emission_strength + rim_color.rgb * fresnel * rim_strength;
+	EMISSION = emission_color.rgb * (emission_strength * 0.55) + rim_color.rgb * fresnel * (rim_strength * 0.42);
 }
 
 void light() {
 	float ndotl = dot(NORMAL, LIGHT);
-	// 3-band stylized toon ramp: shadow -> midtone -> lit
+	// 3-band stylized toon ramp: rich shadow -> saturated midtone -> crisp highlight (no blowout!)
 	float band1 = smoothstep(-0.08 - cel_softness, -0.08 + cel_softness, ndotl);
 	float band2 = smoothstep(0.42 - cel_softness, 0.42 + cel_softness, ndotl);
-	float lit_factor = mix(0.28, 0.72, band1);
-	lit_factor = mix(lit_factor, 1.08, band2);
+	float lit_factor = mix(0.24, 0.62, band1);
+	lit_factor = mix(lit_factor, 0.88, band2);
 
 	vec3 shaded_tint = mix(shadow_tint.rgb, vec3(1.0), band1);
-	DIFFUSE_LIGHT += ALBEDO * shaded_tint * LIGHT_COLOR * ATTENUATION * lit_factor * 0.88;
+	DIFFUSE_LIGHT += ALBEDO * shaded_tint * LIGHT_COLOR * ATTENUATION * lit_factor * 0.78;
 
 	// Crisp stylized specular highlight band
 	vec3 half_vec = normalize(LIGHT + VIEW);
@@ -57,3 +57,4 @@ void light() {
 	float spec_band = smoothstep(spec_thresh - 0.03, spec_thresh + 0.03, ndoth);
 	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * spec_band * mix(0.25, 0.85, metallic_val) * band1;
 }
+

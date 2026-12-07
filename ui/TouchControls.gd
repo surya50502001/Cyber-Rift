@@ -1,12 +1,11 @@
-# Node Path: NeonDistrictArena/TouchControls (or Test_GearBlock/TouchControls)
-# Scene Tree: NeonDistrictArena/TouchControls
+# Node Path: NeonDistrictCircuit/TouchControls (or Test_GearBlock/TouchControls)
+# Scene Tree: NeonDistrictCircuit/TouchControls
 class_name TouchControlsUI
 extends CanvasLayer
-## Full multi-touch mobile controller overlay for Cyber Rift:
-## - Bottom-left analog neon virtual joystick (360° movement & sprint)
-## - Right-side touch-drag camera look (independent finger tracking)
-## - Bottom-right multi-touch action buttons (Jump, Slide, Boost, Grapple)
-## - Mobile tap-to-restart button when a race completes
+## Reference Image 2 Multi-Touch & Desktop Ability Arc + Virtual Joystick + Cooldown Feedback:
+## - Bottom-Left: Translucent circular Virtual Joystick + live frame-time ms pill
+## - Bottom-Right: Glossy circular ability buttons (Q Blade, E Shield, F EMP [charges], Space Jump, C Slide, LMB Beam)
+##   with live cooldown countdowns, radial/dim cooldown state, and simultaneous multi-touch finger tracking.
 
 @export var player_path: NodePath = NodePath("../Player")
 @export var race_manager_path: NodePath = NodePath("../RaceManager")
@@ -25,32 +24,38 @@ extends CanvasLayer
 var _player: PlayerController = null
 var _race_manager: RaceManager = null
 
-# Virtual joystick UI nodes (built dynamically so existing scene trees stay compatible)
+# Virtual joystick UI nodes
 var _joy_zone: Control = null
 var _joy_base: Panel = null
 var _joy_knob: Panel = null
+var _perf_pill_label: Label = null
 var _joy_center: Vector2 = Vector2.ZERO
 var _joy_finger_id: int = -1
 var _joy_mouse_active: bool = false
 var _joy_vector: Vector2 = Vector2.ZERO
 
-# Multi-touch tracking (touch_mode prevents duplicate emulated-mouse firing)
+# Extra Battle Race buttons matching Reference Image 2 (Shield E, EMP F, Primary Beam LMB)
+var _btn_shield: Button = null
+var _btn_emp: Button = null
+var _btn_restart: Button = null
+
+# Multi-touch tracking
 var _touch_mode: bool = false
 var _look_finger_id: int = -1
 var _button_fingers: Dictionary = {}
-
-# Mobile Race Again button
-var _btn_restart: Button = null
+var _all_buttons: Array[Button] = []
 
 
 func _ready() -> void:
 	_player = get_node_or_null(player_path) as PlayerController
 	_race_manager = get_node_or_null(race_manager_path) as RaceManager
 
-	_build_virtual_joystick()
+	_build_virtual_joystick_and_ping_pill()
+	_upgrade_action_cluster_to_battle_race()
 	_build_restart_button()
 
-	for btn: Button in [btn_sprint, btn_jump, btn_boost, btn_slide, btn_skill, _btn_restart]:
+	_all_buttons = [_btn_restart, btn_jump, btn_slide, btn_boost, btn_sprint, btn_skill, _btn_shield, _btn_emp]
+	for btn: Button in _all_buttons:
 		if btn != null:
 			_wire_desktop_mouse_signals(btn)
 
@@ -58,51 +63,116 @@ func _ready() -> void:
 		_race_manager.race_finished.connect(_on_race_finished)
 
 
-func _build_virtual_joystick() -> void:
+func _upgrade_action_cluster_to_battle_race() -> void:
+	# Relabel & style existing buttons to match Reference Image 2 ability arc + keybind badges:
+	# btn_skill -> Q BLADE (Gold)
+	# _btn_shield -> E SHIELD (Cyan)
+	# _btn_emp -> F EMP x2 (Orange)
+	# btn_jump -> SPACE JUMP (Cyan)
+	# btn_slide -> C SLIDE (Teal)
+	# btn_sprint -> SHIFT BOOST (Violet)
+	# btn_boost -> LMB PLASMA (Large Primary Cyan-Blue)
+	btn_skill.text = "BLADE\n[Q]"
+	btn_skill.add_theme_stylebox_override("normal", _make_circle_btn_style(Color(0.22, 0.16, 0.04, 0.82), Color(1.0, 0.78, 0.18, 0.95)))
+	btn_jump.text = "JUMP\n[Space]"
+	btn_jump.custom_minimum_size = Vector2(68, 68)
+	btn_slide.text = "SLIDE\n[C]"
+	btn_sprint.text = "BOOST\n[Shift]"
+	btn_boost.text = "PLASMA\n[LMB]"
+	btn_boost.custom_minimum_size = Vector2(84, 84)
+	btn_boost.add_theme_stylebox_override("normal", _make_circle_btn_style(Color(0.05, 0.14, 0.28, 0.88), Color(0.18, 0.94, 1.0, 1.0)))
+
+	var top_row: HBoxContainer = $SafeArea/BottomRight/ActionCluster/TopRow
+	_btn_shield = _create_arc_button("SHIELD\n[E]", Vector2(66, 66), Color(0.04, 0.18, 0.26, 0.85), Color(0.12, 0.94, 1.0, 0.98))
+	top_row.add_child(_btn_shield)
+	top_row.move_child(_btn_shield, 0)
+
+	_btn_emp = _create_arc_button("EMP (2)\n[F]", Vector2(64, 64), Color(0.24, 0.11, 0.04, 0.85), Color(1.0, 0.56, 0.16, 0.96))
+	top_row.add_child(_btn_emp)
+	top_row.move_child(_btn_emp, 1)
+
+
+func _create_arc_button(txt: String, min_sz: Vector2, bg: Color, border: Color) -> Button:
+	var b := Button.new()
+	b.text = txt
+	b.custom_minimum_size = min_sz
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 11)
+	var st := _make_circle_btn_style(bg, border)
+	b.add_theme_stylebox_override("normal", st)
+	b.add_theme_stylebox_override("hover", st)
+	b.add_theme_stylebox_override("pressed", st)
+	return b
+
+
+func _make_circle_btn_style(bg: Color, border: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_width_left = 2
+	s.border_width_top = 2
+	s.border_width_right = 2
+	s.border_width_bottom = 2
+	s.border_color = border
+	s.set_corner_radius_all(999)
+	s.shadow_color = Color(border.r, border.g, border.b, 0.35)
+	s.shadow_size = 7
+	return s
+
+
+func _build_virtual_joystick_and_ping_pill() -> void:
+	var bl_vbox := VBoxContainer.new()
+	bl_vbox.name = "BottomLeftCluster"
+	bl_vbox.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	bl_vbox.size_flags_vertical = Control.SIZE_SHRINK_END
+	bl_vbox.add_theme_constant_override("separation", 6)
+	bl_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	safe_area.add_child(bl_vbox)
+
 	_joy_zone = Control.new()
 	_joy_zone.name = "VirtualJoystick"
-	_joy_zone.custom_minimum_size = Vector2(180, 180)
-	_joy_zone.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_joy_zone.size_flags_vertical = Control.SIZE_SHRINK_END
+	_joy_zone.custom_minimum_size = Vector2(172, 172)
 	_joy_zone.mouse_filter = Control.MOUSE_FILTER_STOP
-	safe_area.add_child(_joy_zone)
+	bl_vbox.add_child(_joy_zone)
 
 	_joy_base = Panel.new()
 	_joy_base.name = "JoyBase"
-	_joy_base.custom_minimum_size = Vector2(148, 148)
-	_joy_base.size = Vector2(148, 148)
-	_joy_base.position = Vector2(16, 16)
+	_joy_base.custom_minimum_size = Vector2(144, 144)
+	_joy_base.size = Vector2(144, 144)
+	_joy_base.position = Vector2(14, 14)
 	_joy_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var base_style := StyleBoxFlat.new()
-	base_style.bg_color = Color(0.04, 0.08, 0.18, 0.45)
-	base_style.border_width_left = 3
-	base_style.border_width_top = 3
-	base_style.border_width_right = 3
-	base_style.border_width_bottom = 3
-	base_style.border_color = Color(0.10, 0.92, 1.0, 0.85)
+	base_style.bg_color = Color(0.06, 0.08, 0.16, 0.36)
+	base_style.border_width_left = 2
+	base_style.border_width_top = 2
+	base_style.border_width_right = 2
+	base_style.border_width_bottom = 2
+	base_style.border_color = Color(0.75, 0.86, 1.0, 0.55)
 	base_style.set_corner_radius_all(999)
-	base_style.shadow_color = Color(0.0, 0.85, 1.0, 0.28)
-	base_style.shadow_size = 10
 	_joy_base.add_theme_stylebox_override("panel", base_style)
 	_joy_zone.add_child(_joy_base)
 
 	_joy_knob = Panel.new()
 	_joy_knob.name = "JoyKnob"
-	_joy_knob.custom_minimum_size = Vector2(58, 58)
-	_joy_knob.size = Vector2(58, 58)
+	_joy_knob.custom_minimum_size = Vector2(56, 56)
+	_joy_knob.size = Vector2(56, 56)
 	_joy_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var knob_style := StyleBoxFlat.new()
-	knob_style.bg_color = Color(0.18, 0.94, 1.0, 0.82)
+	knob_style.bg_color = Color(0.65, 0.76, 0.92, 0.55)
 	knob_style.border_width_left = 2
 	knob_style.border_width_top = 2
 	knob_style.border_width_right = 2
 	knob_style.border_width_bottom = 2
-	knob_style.border_color = Color(1.0, 1.0, 1.0, 0.95)
+	knob_style.border_color = Color(1.0, 1.0, 1.0, 0.78)
 	knob_style.set_corner_radius_all(999)
-	knob_style.shadow_color = Color(0.15, 0.95, 1.0, 0.5)
-	knob_style.shadow_size = 8
 	_joy_knob.add_theme_stylebox_override("panel", knob_style)
 	_joy_base.add_child(_joy_knob)
+
+	# Bottom-Left frame-time / FPS pill matching "48 ms" pill in Reference Image 2
+	_perf_pill_label = Label.new()
+	_perf_pill_label.text = "  ● 16.7 ms"
+	_perf_pill_label.add_theme_font_size_override("font_size", 12)
+	_perf_pill_label.add_theme_color_override("font_color", Color(0.38, 0.98, 0.62, 0.92))
+	bl_vbox.add_child(_perf_pill_label)
 
 	_reset_knob_visual()
 
@@ -121,7 +191,7 @@ func _build_restart_button() -> void:
 	_btn_restart.offset_bottom = 80.0
 	_btn_restart.add_theme_font_size_override("font_size", 20)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.12, 0.06, 0.24, 0.90)
+	style.bg_color = Color(0.12, 0.06, 0.24, 0.92)
 	style.border_width_left = 2
 	style.border_width_top = 2
 	style.border_width_right = 2
@@ -132,6 +202,45 @@ func _build_restart_button() -> void:
 	_btn_restart.add_theme_stylebox_override("hover", style)
 	_btn_restart.add_theme_stylebox_override("pressed", style)
 	add_child(_btn_restart)
+
+
+func _process(dt: float) -> void:
+	if _perf_pill_label != null and dt > 0.0:
+		var ms: float = dt * 1000.0
+		var fps: int = Engine.get_frames_per_second()
+		_perf_pill_label.text = "  ● %.1f ms  (%d FPS)" % [ms, fps]
+
+	# Live Ability Cooldown & Energy Dim Feedback (Addition #5!)
+	if _player == null or _player.combat == null:
+		return
+	var cc: CombatController = _player.combat
+
+	if btn_skill != null:
+		if cc.blade_cd > 0.01:
+			btn_skill.text = "%.1fs\n[Q]" % cc.blade_cd
+			btn_skill.modulate = Color(0.55, 0.55, 0.62, 0.85)
+		else:
+			btn_skill.text = "BLADE\n[Q]"
+			btn_skill.modulate = Color.WHITE if cc.energy >= 16.0 else Color(0.6, 0.6, 0.7, 0.8)
+
+	if _btn_shield != null:
+		if cc.shield_active_timer > 0.01:
+			_btn_shield.text = "ACTIVE\n%.1fs" % cc.shield_active_timer
+			_btn_shield.modulate = Color(1.35, 1.45, 1.5, 1.0)
+		elif cc.shield_cd > 0.01:
+			_btn_shield.text = "%.1fs\n[E]" % cc.shield_cd
+			_btn_shield.modulate = Color(0.52, 0.55, 0.62, 0.85)
+		else:
+			_btn_shield.text = "SHIELD\n[E]"
+			_btn_shield.modulate = Color.WHITE if cc.energy >= 20.0 else Color(0.6, 0.6, 0.7, 0.8)
+
+	if _btn_emp != null:
+		if cc.emp_cd > 0.01:
+			_btn_emp.text = "%.1fs\n[F]" % cc.emp_cd
+			_btn_emp.modulate = Color(0.55, 0.55, 0.6, 0.85)
+		else:
+			_btn_emp.text = "EMP (%d)\n[F]" % cc.emp_charges
+			_btn_emp.modulate = Color.WHITE if cc.emp_charges > 0 else Color(0.45, 0.45, 0.5, 0.7)
 
 
 func _on_race_finished(_elapsed: float, _credits: int) -> void:
@@ -161,7 +270,7 @@ func _handle_screen_touch(ev: InputEventScreenTouch) -> void:
 			_button_fingers[ev.index] = hit_btn
 			_press_button(hit_btn)
 			get_viewport().set_input_as_handled()
-		elif _joy_finger_id == -1 and (_is_in_joystick_area(ev.position) or ev.position.x < vp_size.x * 0.44):
+		elif _joy_finger_id == -1 and (_is_in_joystick_area(ev.position) or ev.position.x < vp_size.x * 0.42):
 			_joy_finger_id = ev.index
 			_joy_center = _get_joy_global_center()
 			_update_joystick_from_pos(ev.position)
@@ -202,8 +311,8 @@ func _handle_mouse_joy_button(ev: InputEventMouseButton) -> void:
 
 
 func _hit_test_action_button(screen_pos: Vector2) -> Button:
-	for btn: Button in [_btn_restart, btn_jump, btn_slide, btn_boost, btn_sprint, btn_skill]:
-		if btn != null and btn.visible and btn.get_global_rect().grow(10.0).has_point(screen_pos):
+	for btn: Button in _all_buttons:
+		if btn != null and btn.visible and btn.get_global_rect().grow(8.0).has_point(screen_pos):
 			return btn
 	return null
 
@@ -211,7 +320,7 @@ func _hit_test_action_button(screen_pos: Vector2) -> Button:
 func _is_in_joystick_area(screen_pos: Vector2) -> bool:
 	if _joy_zone == null:
 		return false
-	return _joy_zone.get_global_rect().grow(24.0).has_point(screen_pos)
+	return _joy_zone.get_global_rect().grow(22.0).has_point(screen_pos)
 
 
 func _get_joy_global_center() -> Vector2:
@@ -225,15 +334,10 @@ func _update_joystick_from_pos(screen_pos: Vector2) -> void:
 	var dist: float = delta.length()
 	var clamped: Vector2 = delta if dist <= joystick_radius else delta.normalized() * joystick_radius
 	var norm: Vector2 = clamped / maxf(joystick_radius, 1.0)
-	if norm.length() < joystick_deadzone:
-		_joy_vector = Vector2.ZERO
-	else:
-		_joy_vector = norm
+	_joy_vector = Vector2.ZERO if norm.length() < joystick_deadzone else norm
 
 	if _joy_knob != null and _joy_base != null:
-		var base_half: Vector2 = _joy_base.size * 0.5
-		var knob_half: Vector2 = _joy_knob.size * 0.5
-		_joy_knob.position = base_half - knob_half + clamped
+		_joy_knob.position = (_joy_base.size - _joy_knob.size) * 0.5 + clamped
 
 	if _player != null and _player.has_method("set_touch_move"):
 		_player.set_touch_move(_joy_vector)
@@ -267,33 +371,34 @@ func _wire_desktop_mouse_signals(btn: Button) -> void:
 
 func _press_button(btn: Button) -> void:
 	btn.scale = Vector2(pressed_scale, pressed_scale)
-	btn.modulate = Color(1.3, 1.35, 1.4, 1.0)
 	if btn == _btn_restart:
 		get_tree().reload_current_scene()
 	elif btn == btn_jump:
-		if _player != null and _player.has_method("trigger_touch_jump"):
+		if _player != null:
 			_player.trigger_touch_jump()
-		else:
-			Input.action_press("jump")
 	elif btn == btn_slide:
-		if _player != null and _player.has_method("set_touch_slide"):
+		if _player != null:
 			_player.set_touch_slide(true)
-		else:
-			Input.action_press("slide")
-	elif btn == btn_sprint or btn == btn_boost:
+	elif btn == btn_sprint:
 		if _player != null:
 			_player.gear.request_gear(GearType.Type.BOOST, true)
+	elif btn == btn_boost:
+		if _player != null:
+			_player.set_touch_beam(true)
 	elif btn == btn_skill:
 		if _player != null:
-			_player.gear.request_gear(GearType.Type.GRAPPLE, true)
+			_player.trigger_combat_ability("blade")
+	elif btn == _btn_shield:
+		if _player != null:
+			_player.trigger_combat_ability("shield")
+	elif btn == _btn_emp:
+		if _player != null:
+			_player.trigger_combat_ability("emp")
 
 
 func _release_button(btn: Button) -> void:
 	btn.scale = Vector2.ONE
-	btn.modulate = Color.WHITE
-	if btn == btn_jump:
-		Input.action_release("jump")
-	elif btn == btn_slide:
-		if _player != null and _player.has_method("set_touch_slide"):
-			_player.set_touch_slide(false)
-		Input.action_release("slide")
+	if btn == btn_slide and _player != null:
+		_player.set_touch_slide(false)
+	elif btn == btn_boost and _player != null:
+		_player.set_touch_beam(false)

@@ -14,3 +14,4 @@ func _on_body_entered(body: Node3D) -> void:
 		var rm := get_tree().current_scene.get_node_or_null("RaceManager") as RaceManager
 		if rm != null:
 			rm.finish_race()
+

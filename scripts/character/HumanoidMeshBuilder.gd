@@ -256,3 +256,4 @@ static func create_thruster_pod_mesh() -> ArrayMesh:
 		{"y": 0.10, "rx": 0.084, "rz": 0.070},
 		{"y": 0.19, "rx": 0.045, "rz": 0.042},
 	], 12)
+

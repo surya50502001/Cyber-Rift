@@ -25,3 +25,4 @@ func _on_body_entered(body: Node3D) -> void:
 		player.velocity.y = maxf(player.velocity.y, upward_kick)
 		if player.gear != null:
 			player.gear.request_gear(GearType.Type.BOOST, false)
+

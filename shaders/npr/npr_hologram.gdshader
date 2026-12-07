@@ -22,3 +22,4 @@ void fragment() {
 	ALBEDO = holo_color.rgb * emission_boost * pulse;
 	ALPHA = clamp((alpha_base * scan) + fresnel * 0.45, 0.0, 0.92);
 }
+
