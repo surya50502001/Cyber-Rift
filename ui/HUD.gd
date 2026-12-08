@@ -52,6 +52,10 @@ var _banner_label: Label = null
 var _banner_timer: float = 0.0
 var _slot_map: Dictionary = {}
 var _portrait_cache: Dictionary = {}
+var _last_rank: int = -1
+var _last_total_racers: int = -1
+var _last_lap: int = -1
+var _last_total_laps: int = -1
 
 
 func _ready() -> void:
@@ -152,6 +156,11 @@ func _setup_esports_circuit_hud() -> void:
 			"name": name_lbl,
 			"normal_style": normal_style,
 			"player_style": player_style,
+			"last_visible": true,
+			"last_is_player": false,
+			"last_pos": str(i + 1),
+			"last_name": "---",
+			"last_portrait": "",
 		})
 
 	# 2. Top-Center: Millisecond Race Clock (re-uses CompassPanel cleanly!)
@@ -341,17 +350,28 @@ func _process(delta: float) -> void:
 
 func _update_esports_circuit_hud() -> void:
 	compass_label.text = RaceManager.format_race_clock(_race_manager.elapsed_time)
-	_rank_header_label.text = "  CYBER RIFT   |   %d/%d RACE" % [_race_manager.player_rank, _race_manager.total_racers]
-	_lap_label.text = "  Lap %d/%d  " % [_race_manager.player_lap, _race_manager.total_laps]
+	if _race_manager.player_rank != _last_rank or _race_manager.total_racers != _last_total_racers:
+		_last_rank = _race_manager.player_rank
+		_last_total_racers = _race_manager.total_racers
+		_rank_header_label.text = "  CYBER RIFT   |   %d/%d RACE" % [_last_rank, _last_total_racers]
+	if _race_manager.player_lap != _last_lap or _race_manager.total_laps != _last_total_laps:
+		_last_lap = _race_manager.player_lap
+		_last_total_laps = _race_manager.total_laps
+		_lap_label.text = "  Lap %d/%d  " % [_last_lap, _last_total_laps]
 
 	# Populate top 4 rows (always ensuring player is visible in 4th row if ranked > 4!)
 	var list: Array[Dictionary] = _race_manager.standings
 	for i in range(4):
 		var row: Dictionary = _leaderboard_rows[i]
+		var row_panel := row["panel"] as PanelContainer
 		if i >= list.size():
-			(row["panel"] as PanelContainer).visible = false
+			if bool(row["last_visible"]):
+				row_panel.visible = false
+				row["last_visible"] = false
 			continue
-		(row["panel"] as PanelContainer).visible = true
+		if not bool(row["last_visible"]):
+			row_panel.visible = true
+			row["last_visible"] = true
 
 		var display_idx: int = i
 		if i == 3 and _race_manager.player_rank > 4:
@@ -359,12 +379,24 @@ func _update_esports_circuit_hud() -> void:
 
 		var entry: Dictionary = list[clampi(display_idx, 0, list.size() - 1)]
 		var is_plr: bool = bool(entry["is_player"])
-		(row["pos"] as Label).text = str(display_idx + 1)
-		(row["name"] as Label).text = str(entry["name"])
-		(row["avatar"] as TextureRect).texture = _load_portrait(str(entry["portrait"]))
-		(row["panel"] as PanelContainer).add_theme_stylebox_override(
-			"panel", row["player_style"] if is_plr else row["normal_style"]
-		)
+		var pos_str: String = str(display_idx + 1)
+		var name_str: String = str(entry["name"])
+		var port_str: String = str(entry["portrait"])
+
+		if pos_str != str(row["last_pos"]):
+			row["last_pos"] = pos_str
+			(row["pos"] as Label).text = pos_str
+		if name_str != str(row["last_name"]):
+			row["last_name"] = name_str
+			(row["name"] as Label).text = name_str
+		if port_str != str(row["last_portrait"]):
+			row["last_portrait"] = port_str
+			(row["avatar"] as TextureRect).texture = _load_portrait(port_str)
+		if is_plr != bool(row["last_is_player"]):
+			row["last_is_player"] = is_plr
+			row_panel.add_theme_stylebox_override(
+				"panel", row["player_style"] if is_plr else row["normal_style"]
+			)
 
 	# Bottom-Center Hero HP & EN bars
 	if _player.combat != null:

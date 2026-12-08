@@ -10,7 +10,6 @@ extends Node3D
 ##   Section 7 (0.86-1.00): Final high-speed shortcut — Multi-Level launch ramp + speed pads + Laser Gate/Door sprint
 
 const SHADER_WET_ROAD: Shader = preload("res://shaders/npr/npr_wet_highway.gdshader")
-const SHADER_ARCH: Shader = preload("res://shaders/npr/npr_architecture.gdshader")
 const SHADER_HOLO: Shader = preload("res://shaders/npr/npr_hologram.gdshader")
 const SHADER_BILLBOARD: Shader = preload("res://shaders/npr/npr_animated_billboard.gdshader")
 
@@ -19,7 +18,12 @@ const SHADER_BILLBOARD: Shader = preload("res://shaders/npr/npr_animated_billboa
 
 var _spline: TrackSpline = null
 var _crate_mesh: ArrayMesh = null
+var _crate_bands_mesh: ArrayMesh = null
 var _coin_mesh: ArrayMesh = null
+var _speed_pad_mesh: ArrayMesh = null
+var _speed_pad_shape: BoxShape3D = null
+var _crate_col_shape: SphereShape3D = null
+var _coin_col_shape: SphereShape3D = null
 
 var _mat_wet_road: ShaderMaterial
 var _mat_rail_metal: ShaderMaterial
@@ -29,8 +33,6 @@ var _mat_neon_cyan: ShaderMaterial
 var _mat_neon_gold: ShaderMaterial
 var _mat_portal_mech: ShaderMaterial
 var _mat_holo_portal: ShaderMaterial
-var _mat_tower_violet: ShaderMaterial
-var _mat_tower_indigo: ShaderMaterial
 var _mat_billboard_logo: ShaderMaterial
 var _mat_billboard_holo: ShaderMaterial
 var _mat_crate_gold: ShaderMaterial
@@ -44,39 +46,49 @@ func _ready() -> void:
 
 	_init_materials()
 	_crate_mesh = ProceduralMeshLib.create_mystery_crate_mesh(1.45)
+	_crate_bands_mesh = ProceduralMeshLib.create_crate_bands_mesh(1.45)
 	_coin_mesh = ProceduralMeshLib.create_lightning_coin_mesh(0.46, 0.14)
+	_speed_pad_mesh = ProceduralMeshLib.create_chamfered_deck(3.8, 0.14, 5.2, 0.12)
+	_speed_pad_shape = BoxShape3D.new()
+	_speed_pad_shape.size = Vector3(3.8, 0.6, 5.2)
+	_crate_col_shape = SphereShape3D.new()
+	_crate_col_shape.radius = 1.25
+	_coin_col_shape = SphereShape3D.new()
+	_coin_col_shape.radius = 0.95
 
 	_build_main_loop_highway()
+	_build_zone_edge_damage()
+	_build_showcase_edge_and_rail_wear()
 	_build_circular_portals_and_billboards()
 	_build_all_seven_track_sections()
-	_build_sunset_skyline()
 
 
 func _init_materials() -> void:
 	_mat_wet_road = ShaderMaterial.new()
 	_mat_wet_road.shader = SHADER_WET_ROAD
 	_mat_wet_road.set_shader_parameter("track_half_width", road_width * 0.5)
+	_mat_wet_road.set_shader_parameter("loop_length", _spline.loop_length)
 
 	_mat_rail_metal = HumanoidMeshBuilder.make_npr_material(
 		Color(0.18, 0.20, 0.32), Color(1.0, 0.56, 0.24), 0.65, 0.28, Color.BLACK, 0.0, 0.14
 	)
 	_mat_neon_orange = HumanoidMeshBuilder.make_npr_material(
-		Color(1.0, 0.64, 0.16), Color(1.0, 0.9, 0.5), 0.25, 0.2, Color(1.0, 0.58, 0.12), 2.6, 0.0
+		Color(1.0, 0.64, 0.16), Color(1.0, 0.9, 0.5), 0.25, 0.2, Color(1.0, 0.58, 0.12), 1.15, 0.0
 	)
 	_mat_neon_pink = HumanoidMeshBuilder.make_npr_material(
-		Color(1.0, 0.22, 0.72), Color(1.0, 0.75, 0.92), 0.25, 0.2, Color(1.0, 0.20, 0.68), 2.6, 0.0
+		Color(1.0, 0.22, 0.72), Color(1.0, 0.75, 0.92), 0.25, 0.2, Color(1.0, 0.20, 0.68), 1.10, 0.0
 	)
 	_mat_neon_cyan = HumanoidMeshBuilder.make_npr_material(
-		Color(0.12, 0.94, 1.0), Color(0.8, 1.0, 1.0), 0.25, 0.2, Color(0.10, 0.92, 1.0), 2.6, 0.0
+		Color(0.12, 0.94, 1.0), Color(0.8, 1.0, 1.0), 0.25, 0.2, Color(0.10, 0.92, 1.0), 1.15, 0.0
 	)
 	_mat_neon_gold = HumanoidMeshBuilder.make_npr_material(
-		Color(1.0, 0.84, 0.18), Color(1.0, 0.98, 0.75), 0.45, 0.18, Color(1.0, 0.80, 0.14), 2.5, 0.0
+		Color(1.0, 0.84, 0.18), Color(1.0, 0.98, 0.75), 0.45, 0.18, Color(1.0, 0.80, 0.14), 1.25, 0.0
 	)
 	_mat_portal_mech = HumanoidMeshBuilder.make_npr_material(
-		Color(0.22, 0.26, 0.42), Color(0.18, 0.94, 1.0), 0.60, 0.30, Color(1.0, 0.55, 0.18), 0.22, 0.16
+		Color(0.22, 0.26, 0.42), Color(0.18, 0.94, 1.0), 0.60, 0.38, Color(1.0, 0.55, 0.18), 0.12, 0.16
 	)
 	_mat_crate_gold = HumanoidMeshBuilder.make_npr_material(
-		Color(1.0, 0.76, 0.16), Color(1.0, 0.96, 0.55), 0.35, 0.20, Color(1.0, 0.68, 0.10), 2.4, 0.12
+		Color(0.14, 0.16, 0.22), Color(0.42, 0.48, 0.60), 0.55, 0.42, Color.BLACK, 0.0, 0.16
 	)
 
 	_mat_holo_portal = ShaderMaterial.new()
@@ -84,21 +96,8 @@ func _init_materials() -> void:
 	_mat_holo_portal.set_shader_parameter("holo_color", Color(0.18, 0.92, 1.0, 1.0))
 	_mat_holo_portal.set_shader_parameter("alpha_base", 0.28)
 
-	_mat_tower_violet = _make_tower_mat(Color(0.06, 0.06, 0.16), Color(0.16, 0.10, 0.30), Color(0.18, 0.95, 1.0), Color(1.0, 0.36, 0.76))
-	_mat_tower_indigo = _make_tower_mat(Color(0.05, 0.08, 0.18), Color(0.14, 0.13, 0.32), Color(1.0, 0.74, 0.24), Color(0.18, 0.95, 1.0))
-
 	_mat_billboard_logo = _make_billboard_mat("res://assets/textures/billboards/cyber_rift_neon.jpg", Color(1.0, 0.24, 0.74))
 	_mat_billboard_holo = _make_billboard_mat("res://assets/textures/billboards/holo_cyborg_ad.jpg", Color(0.15, 0.94, 1.0))
-
-
-func _make_tower_mat(base: Color, top: Color, win_a: Color, win_b: Color) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = SHADER_ARCH
-	m.set_shader_parameter("base_color", base)
-	m.set_shader_parameter("top_color", top)
-	m.set_shader_parameter("window_color_a", win_a)
-	m.set_shader_parameter("window_color_b", win_b)
-	return m
 
 
 func _make_billboard_mat(tex_path: String, border_col: Color) -> ShaderMaterial:
@@ -124,6 +123,7 @@ func _build_main_loop_highway() -> void:
 	var road_mi := MeshInstance3D.new()
 	road_mi.mesh = road_mesh
 	road_mi.material_override = _mat_wet_road
+	road_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	road_body.add_child(road_mi)
 
 	var road_col := CollisionShape3D.new()
@@ -138,6 +138,7 @@ func _build_main_loop_highway() -> void:
 		var rail_mi := MeshInstance3D.new()
 		rail_mi.mesh = rail_mesh
 		rail_mi.material_override = _mat_rail_metal
+		rail_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		road_body.add_child(rail_mi)
 
 		var rail_col := CollisionShape3D.new()
@@ -149,12 +150,158 @@ func _build_main_loop_highway() -> void:
 		strip_mi.mesh = strip_mesh
 		strip_mi.material_override = _mat_neon_orange if s_f < 0.0 else _mat_neon_pink
 		strip_mi.position.y = 0.35
+		strip_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		road_body.add_child(strip_mi)
+
+
+func _build_zone_edge_damage() -> void:
+	# Batched exposed metallic shoulder plates & bent outer guardrail brackets in Zone B/C (0.34..1.00).
+	# Strictly outside the 16.5m driving surface (|lateral| >= 8.48) so collision & driving stay 100% flat/predictable.
+	var avoid_fracs: Array = [0.048, 0.062, 0.082, 0.135, 0.205, 0.282, 0.350, 0.425, 0.562, 0.625, 0.660, 0.725, 0.905, 0.985]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4077
+
+	var plate_xforms: Array[Transform3D] = []
+	var bracket_xforms: Array[Transform3D] = []
+
+	var samples: int = 110
+	for i in range(samples):
+		var frac: float = lerpf(0.345, 0.965, float(i) / float(samples - 1))
+		var near_portal: bool = false
+		for af in avoid_fracs:
+			if absf(frac - float(af)) < 0.015:
+				near_portal = true
+				break
+		if near_portal:
+			continue
+
+		var f: Dictionary = _spline.sample_track(frac * _spline.loop_length)
+		var base_basis := Basis.looking_at(f["forward"], f["up"])
+		var is_battle: bool = frac >= 0.67
+
+		for side_val in [-1.0, 1.0]:
+			var s: float = float(side_val)
+			# Exposed metallic shoulder plates along outer hull lip (|x| = 8.56)
+			if rng.randf() < (0.58 if is_battle else 0.42):
+				var p_pos: Vector3 = f["pos"] + f["right"] * (s * (road_width * 0.5 + 0.31)) + f["up"] * -0.14
+				var p_basis: Basis = base_basis * Basis(Vector3.UP, rng.randf_range(-0.04, 0.04))
+				plate_xforms.append(Transform3D(p_basis, p_pos))
+
+			# Bent/damaged outer guardrail brackets & armor ribs (|x| = 8.48, outside 8.29 rail outer face)
+			if rng.randf() < (0.65 if is_battle else 0.38):
+				var b_pos: Vector3 = f["pos"] + f["right"] * (s * (road_width * 0.5 + 0.23)) + f["up"] * 0.36
+				var tilt_z: float = s * rng.randf_range(0.08, 0.28 if is_battle else 0.16)
+				var tilt_x: float = rng.randf_range(-0.18, 0.18)
+				var b_basis: Basis = base_basis * Basis.from_euler(Vector3(tilt_x, 0.0, tilt_z))
+				bracket_xforms.append(Transform3D(b_basis, b_pos))
+
+	if not plate_xforms.is_empty():
+		var plate_mm := MultiMesh.new()
+		plate_mm.transform_format = MultiMesh.TRANSFORM_3D
+		plate_mm.mesh = ProceduralMeshLib.create_chamfered_deck(0.92, 0.34, 4.2, 0.12)
+		plate_mm.instance_count = plate_xforms.size()
+		for j in range(plate_xforms.size()):
+			plate_mm.set_instance_transform(j, plate_xforms[j])
+		var plate_mmi := MultiMeshInstance3D.new()
+		plate_mmi.name = "ZoneEdgeShoulderPlates"
+		plate_mmi.multimesh = plate_mm
+		plate_mmi.material_override = _mat_portal_mech
+		plate_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		plate_mmi.visibility_range_end = 180.0
+		add_child(plate_mmi)
+
+	if not bracket_xforms.is_empty():
+		var brk_mm := MultiMesh.new()
+		brk_mm.transform_format = MultiMesh.TRANSFORM_3D
+		brk_mm.mesh = ProceduralMeshLib.create_chamfered_deck(0.36, 0.96, 1.15, 0.10)
+		brk_mm.instance_count = bracket_xforms.size()
+		for j in range(bracket_xforms.size()):
+			brk_mm.set_instance_transform(j, bracket_xforms[j])
+		var brk_mmi := MultiMeshInstance3D.new()
+		brk_mmi.name = "ZoneEdgeBentBrackets"
+		brk_mmi.multimesh = brk_mm
+		brk_mmi.material_override = _mat_rail_metal
+		brk_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		brk_mmi.visibility_range_end = 170.0
+		add_child(brk_mmi)
+
+
+func _build_showcase_edge_and_rail_wear() -> void:
+	# Irregular damaged outer edge slabs & rusted guardrail armor patches in Scrap Showcase (0.415..0.565).
+	# Breaks up the uniform guardrail LED glow and adds weathered 2040-2070 edge slabs outside |lateral| >= 8.15m.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2067
+	var rail_patch_xforms: Array[Transform3D] = []
+	var edge_slab_xforms: Array[Transform3D] = []
+
+	var mat_rust := HumanoidMeshBuilder.make_npr_material(
+		Color(0.24, 0.14, 0.10), Color(0.45, 0.28, 0.18), 0.72, 0.35, Color.BLACK, 0.0, 0.25
+	)
+
+	var samples: int = 38
+	for i in range(samples):
+		var frac: float = lerpf(0.416, 0.564, float(i) / float(samples - 1))
+		if absf(frac - 0.425) < 0.012 or absf(frac - 0.562) < 0.012:
+			continue
+
+		var f: Dictionary = _spline.sample_track(frac * _spline.loop_length)
+		var base_basis := Basis.looking_at(f["forward"], f["up"])
+
+		for side_val in [-1.0, 1.0]:
+			var s: float = float(side_val)
+			# Respect WallRunRight (0.448, +1) and WallRunLeft (0.508, -1)
+			if s > 0.0 and absf(frac - 0.448) < 0.018:
+				continue
+			if s < 0.0 and absf(frac - 0.508) < 0.018:
+				continue
+
+			# Rusted guardrail armor patches covering/breaking up the uniform LED strip
+			if rng.randf() < 0.86:
+				var r_pos: Vector3 = f["pos"] + f["right"] * (s * (road_width * 0.5 - 0.18)) + f["up"] * 0.50
+				var r_basis: Basis = base_basis * Basis.from_euler(Vector3(rng.randf_range(-0.04, 0.04), rng.randf_range(-0.03, 0.03), s * rng.randf_range(-0.06, 0.08)))
+				rail_patch_xforms.append(Transform3D(r_basis, r_pos))
+
+			# Irregular outer edge slabs / weathered steel plates (|lateral| = 8.70)
+			if rng.randf() < 0.68:
+				var e_pos: Vector3 = f["pos"] + f["right"] * (s * (road_width * 0.5 + 0.45)) + f["up"] * rng.randf_range(-0.10, -0.02)
+				var e_basis: Basis = base_basis * Basis.from_euler(Vector3(rng.randf_range(-0.08, 0.08), rng.randf_range(-0.10, 0.10), s * rng.randf_range(-0.14, 0.08)))
+				edge_slab_xforms.append(Transform3D(e_basis, e_pos))
+
+	if not rail_patch_xforms.is_empty():
+		var rp_mm := MultiMesh.new()
+		rp_mm.transform_format = MultiMesh.TRANSFORM_3D
+		rp_mm.mesh = ProceduralMeshLib.create_chamfered_deck(0.58, 0.62, 2.8, 0.12)
+		rp_mm.instance_count = rail_patch_xforms.size()
+		for j in range(rail_patch_xforms.size()):
+			rp_mm.set_instance_transform(j, rail_patch_xforms[j])
+		var rp_mmi := MultiMeshInstance3D.new()
+		rp_mmi.name = "ShowcaseRailArmorPatches"
+		rp_mmi.multimesh = rp_mm
+		rp_mmi.material_override = mat_rust
+		rp_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rp_mmi.visibility_range_end = 180.0
+		add_child(rp_mmi)
+
+	if not edge_slab_xforms.is_empty():
+		var es_mm := MultiMesh.new()
+		es_mm.transform_format = MultiMesh.TRANSFORM_3D
+		es_mm.mesh = ProceduralMeshLib.create_chamfered_deck(1.15, 0.26, 3.4, 0.10)
+		es_mm.instance_count = edge_slab_xforms.size()
+		for j in range(edge_slab_xforms.size()):
+			es_mm.set_instance_transform(j, edge_slab_xforms[j])
+		var es_mmi := MultiMeshInstance3D.new()
+		es_mmi.name = "ShowcaseDamagedEdgeSlabs"
+		es_mmi.multimesh = es_mm
+		es_mmi.material_override = _mat_rail_metal
+		es_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		es_mmi.visibility_range_end = 180.0
+		add_child(es_mmi)
 
 
 func _build_circular_portals_and_billboards() -> void:
 	var portal_mesh := ProceduralMeshLib.create_circular_mech_portal(road_width * 0.56, 1.25, 28)
 	var inner_ring_mesh := ProceduralMeshLib.create_circular_mech_portal(road_width * 0.49, 0.32, 28)
+	var stanchion_mesh := ProceduralMeshLib.create_mech_portal_stanchions(road_width)
 
 	# 7 Circular Mech Ring Portals marking section transitions & Finish Portal (0.985)
 	var portal_fracs: Array = [0.082, 0.135, 0.282, 0.425, 0.562, 0.725, 0.985]
@@ -170,12 +317,36 @@ func _build_circular_portals_and_billboards() -> void:
 		var outer_mi := MeshInstance3D.new()
 		outer_mi.mesh = portal_mesh
 		outer_mi.material_override = _mat_portal_mech
+		outer_mi.visibility_range_end = 280.0
+		outer_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(outer_mi)
 
 		var inner_mi := MeshInstance3D.new()
 		inner_mi.mesh = inner_ring_mesh
 		inner_mi.material_override = _mat_neon_gold if (idx == 0 or idx == portal_fracs.size() - 1) else (_mat_neon_cyan if idx % 2 == 1 else _mat_neon_orange)
+		inner_mi.visibility_range_end = 280.0
+		inner_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(inner_mi)
+
+		var stanchion_mi := MeshInstance3D.new()
+		stanchion_mi.mesh = stanchion_mesh
+		stanchion_mi.material_override = _mat_rail_metal
+		stanchion_mi.visibility_range_end = 280.0
+		holder.add_child(stanchion_mi)
+
+		# Camera collision on outer stanchions (|lateral| >= 8.4m, clear of 16.5m driving lane)
+		var cam_body := StaticBody3D.new()
+		cam_body.name = "PortalCameraCollider"
+		cam_body.collision_layer = 1
+		cam_body.collision_mask = 0
+		holder.add_child(cam_body)
+		var stan_box := BoxShape3D.new()
+		stan_box.size = Vector3(2.2, 5.6, 3.8)
+		for side_val in [-1.0, 1.0]:
+			var s_col := CollisionShape3D.new()
+			s_col.shape = stan_box
+			s_col.position = Vector3(float(side_val) * (road_width * 0.5 + 1.25), 1.0, 0.0)
+			cam_body.add_child(s_col)
 
 	# Scenic Highway Billboards (kept outside roadway so they never obstruct obstacles or Wall-Run Panels)
 	var billboard_spots: Array = [
@@ -205,20 +376,38 @@ func _spawn_scenic_billboard(dist: float, side: float, is_logo: bool, cant_rad: 
 	root.basis = Basis.looking_at(f["forward"], Vector3.UP)
 	add_child(root)
 
+	var pivot := Node3D.new()
+	pivot.rotation.y = (-PI * 0.5 if side > 0.0 else PI * 0.5) + cant_rad
+	root.add_child(pivot)
+
 	var quad := QuadMesh.new()
 	quad.size = Vector2(15.5, 5.2) if is_logo else Vector2(11.5, 7.6)
 
 	var face := MeshInstance3D.new()
 	face.mesh = quad
 	face.material_override = _mat_billboard_logo if is_logo else _mat_billboard_holo
-	face.rotation.y = (-PI * 0.5 if side > 0.0 else PI * 0.5) + cant_rad
-	root.add_child(face)
+	face.position = Vector3(0.0, 0.0, 0.24)
+	face.visibility_range_end = 240.0
+	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pivot.add_child(face)
 
 	var back := MeshInstance3D.new()
-	back.mesh = ProceduralMeshLib.create_chamfered_deck(0.45, quad.size.y + 0.4, quad.size.x + 0.4, 0.15)
+	back.mesh = ProceduralMeshLib.create_chamfered_deck(quad.size.x + 0.5, quad.size.y + 0.5, 0.45, 0.15)
 	back.material_override = _mat_rail_metal
-	back.rotation.y = cant_rad
-	root.add_child(back)
+	back.visibility_range_end = 240.0
+	pivot.add_child(back)
+
+	# Camera collision on billboard frame (|lateral| >= 12.0m)
+	var b_body := StaticBody3D.new()
+	b_body.name = "BillboardCameraCollider"
+	b_body.collision_layer = 1
+	b_body.collision_mask = 0
+	pivot.add_child(b_body)
+	var b_col := CollisionShape3D.new()
+	var b_box := BoxShape3D.new()
+	b_box.size = Vector3(quad.size.x + 0.6, quad.size.y + 0.6, 0.8)
+	b_col.shape = b_box
+	b_body.add_child(b_col)
 
 
 func _build_all_seven_track_sections() -> void:
@@ -537,14 +726,14 @@ func _spawn_speed_pad(parent_node: Node3D, frac: float, lateral: float, y_offset
 	parent_node.add_child(pad)
 
 	var p_mi := MeshInstance3D.new()
-	p_mi.mesh = ProceduralMeshLib.create_chamfered_deck(3.8, 0.14, 5.2, 0.12)
+	p_mi.mesh = _speed_pad_mesh
 	p_mi.material_override = _mat_neon_cyan
+	p_mi.visibility_range_end = 140.0
+	p_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pad.add_child(p_mi)
 
 	var p_col := CollisionShape3D.new()
-	var p_box := BoxShape3D.new()
-	p_box.size = Vector3(3.8, 0.6, 5.2)
-	p_col.shape = p_box
+	p_col.shape = _speed_pad_shape
 	p_col.position.y = 0.25
 	pad.add_child(p_col)
 
@@ -563,19 +752,18 @@ func _spawn_mystery_crate(parent_node: Node3D, frac: float, lateral: float) -> v
 	var mi := MeshInstance3D.new()
 	mi.mesh = _crate_mesh
 	mi.material_override = _mat_crate_gold
+	mi.visibility_range_end = 120.0
 	vis.add_child(mi)
 
-	for y_band in [0.12, 1.32]:
-		var band := MeshInstance3D.new()
-		band.mesh = ProceduralMeshLib.create_chamfered_deck(1.56, 0.16, 1.56, 0.12)
-		band.material_override = _mat_rail_metal
-		band.position.y = float(y_band)
-		vis.add_child(band)
+	var bands := MeshInstance3D.new()
+	bands.mesh = _crate_bands_mesh
+	bands.material_override = _mat_neon_orange
+	bands.visibility_range_end = 120.0
+	bands.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	vis.add_child(bands)
 
 	var col := CollisionShape3D.new()
-	var sph := SphereShape3D.new()
-	sph.radius = 1.25
-	col.shape = sph
+	col.shape = _crate_col_shape
 	col.position.y = 0.75
 	crate.add_child(col)
 
@@ -594,39 +782,10 @@ func _spawn_rift_coin(parent_node: Node3D, frac: float, lateral: float, y_offset
 	var mi := MeshInstance3D.new()
 	mi.mesh = _coin_mesh
 	mi.material_override = _mat_neon_gold
+	mi.visibility_range_end = 110.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	vis.add_child(mi)
 
 	var col := CollisionShape3D.new()
-	var sph := SphereShape3D.new()
-	sph.radius = 0.95
-	col.shape = sph
+	col.shape = _coin_col_shape
 	coin.add_child(col)
-
-
-func _build_sunset_skyline() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2089
-
-	for i in range(44):
-		var frac: float = float(i) / 44.0
-		var f: Dictionary = _spline.sample_track(frac * _spline.loop_length)
-		for side in [-1.0, 1.0]:
-			var dist_out: float = rng.randf_range(26.0, 52.0) if float(side) < 0.0 else rng.randf_range(26.0, 44.0)
-			if float(side) > 0.0 and i % 2 == 1:
-				continue
-			var pos: Vector3 = f["pos"] + f["right"] * (float(side) * dist_out)
-			var nearest_d: float = _spline.get_closest_offset(pos)
-			var nearest_pt: Vector3 = _spline.curve.sample_baked(nearest_d, true)
-			if Vector2(pos.x - nearest_pt.x, pos.z - nearest_pt.z).length() < 21.0:
-				continue
-
-			var h: float = rng.randf_range(34.0, 88.0)
-			var rx: float = rng.randf_range(5.5, 11.0)
-			var rz: float = rng.randf_range(5.5, 11.0)
-
-			var tower := MeshInstance3D.new()
-			tower.mesh = ProceduralMeshLib.create_tapered_tower(rx, rz, h)
-			tower.material_override = _mat_tower_violet if (i % 2 == 0) else _mat_tower_indigo
-			tower.position = Vector3(pos.x, -22.0, pos.z)
-			tower.rotation.y = rng.randf_range(0.0, PI)
-			add_child(tower)

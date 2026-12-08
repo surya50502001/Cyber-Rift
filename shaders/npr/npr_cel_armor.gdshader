@@ -5,7 +5,7 @@ render_mode cull_back, depth_draw_opaque;
 // Produces crisp stepped cel-shading with tinted shadows, stylized specular band, and Fresnel rim.
 
 uniform vec4 albedo_color : source_color = vec4(0.18, 0.24, 0.38, 1.0);
-uniform vec4 shadow_tint : source_color = vec4(0.12, 0.08, 0.26, 1.0);
+uniform vec4 shadow_tint : source_color = vec4(0.36, 0.34, 0.46, 1.0);
 uniform vec4 rim_color : source_color = vec4(0.15, 0.92, 1.0, 1.0);
 uniform vec4 emission_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_strength : hint_range(0.0, 8.0) = 0.0;
@@ -34,27 +34,30 @@ void fragment() {
 	METALLIC = metallic_val;
 	ROUGHNESS = roughness_val;
 
-	// View-dependent Fresnel rim light (gives strong Subway Surfers / Hi-Fi Rush silhouette pop)
+	// View-dependent Fresnel rim light (attenuated by roughness so matte surfaces don't glare)
 	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), rim_power);
-	EMISSION = emission_color.rgb * (emission_strength * 0.55) + rim_color.rgb * fresnel * (rim_strength * 0.42);
+	float rim_atten = mix(1.0, 0.22, roughness_val);
+	EMISSION = emission_color.rgb * (emission_strength * 0.55) + rim_color.rgb * fresnel * (rim_strength * 0.42 * rim_atten);
 }
 
 void light() {
 	float ndotl = dot(NORMAL, LIGHT);
-	// 3-band stylized toon ramp: rich shadow -> saturated midtone -> crisp highlight (no blowout!)
+	// 3-band stylized toon ramp: legible shadow floor (0.48) -> midtone -> crisp highlight
 	float band1 = smoothstep(-0.08 - cel_softness, -0.08 + cel_softness, ndotl);
 	float band2 = smoothstep(0.42 - cel_softness, 0.42 + cel_softness, ndotl);
-	float lit_factor = mix(0.24, 0.62, band1);
-	lit_factor = mix(lit_factor, 0.88, band2);
+	float lit_factor = mix(0.48, 0.72, band1);
+	lit_factor = mix(lit_factor, 0.92, band2);
 
-	vec3 shaded_tint = mix(shadow_tint.rgb, vec3(1.0), band1);
-	DIFFUSE_LIGHT += ALBEDO * shaded_tint * LIGHT_COLOR * ATTENUATION * lit_factor * 0.78;
+	vec3 soft_shadow = max(shadow_tint.rgb, vec3(0.32, 0.30, 0.40));
+	vec3 shaded_tint = mix(soft_shadow, vec3(1.0), band1);
+	DIFFUSE_LIGHT += ALBEDO * shaded_tint * LIGHT_COLOR * ATTENUATION * lit_factor * 0.82;
 
-	// Crisp stylized specular highlight band
+	// Crisp stylized specular highlight band (scaled by roughness so matte concrete/rust stays matte)
 	vec3 half_vec = normalize(LIGHT + VIEW);
 	float ndoth = max(dot(NORMAL, half_vec), 0.0);
 	float spec_thresh = mix(0.96, 0.78, 1.0 - roughness_val);
 	float spec_band = smoothstep(spec_thresh - 0.03, spec_thresh + 0.03, ndoth);
-	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * spec_band * mix(0.25, 0.85, metallic_val) * band1;
+	float spec_scale = pow(clamp(1.0 - roughness_val, 0.0, 1.0), 2.2);
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * spec_band * mix(0.25, 0.85, metallic_val) * spec_scale * band1;
 }
 

@@ -286,14 +286,77 @@ static func create_circular_mech_portal(inner_radius: float = 8.4, tube_radius: 
 	return st.commit()
 
 
-static func create_mystery_crate_mesh(size: float = 1.45) -> ArrayMesh:
+static func create_mech_portal_stanchions(road_width: float = 16.5) -> ArrayMesh:
+	# Paired left/right industrial stanchions that clamp around the highway outer edges/underside
+	# and socket both the outer mech portal ring and inner neon ring tips.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hw: float = road_width * 0.5
+
+	for side_val in [-1.0, 1.0]:
+		var s: float = float(side_val)
+		# 1. Under-deck structural clamp / cross-bracket hugging highway underside (y = -1.85..-0.95)
+		var under_clamp := create_chamfered_deck(3.6, 0.90, 3.1, 0.18)
+		st.append_from(under_clamp, 0, Transform3D(Basis(), Vector3(s * (hw - 0.15), -1.40, 0.0)))
+
+		# 2. Main vertical outer stanchion outside guardrail (|x| = hw+0.10 .. hw+2.05, y = -1.75..2.45)
+		var pylon := create_chamfered_deck(1.95, 4.20, 3.55, 0.25)
+		st.append_from(pylon, 0, Transform3D(Basis(), Vector3(s * (hw + 1.07), 0.35, 0.0)))
+
+		# 3. Upper socket collar catching both outer ring tip (±8.59, y=3.25) and inner ring tip (±7.52, y=2.85)
+		var collar := create_chamfered_deck(2.85, 1.75, 3.85, 0.28)
+		st.append_from(collar, 0, Transform3D(Basis(), Vector3(s * (hw + 0.42), 2.95, 0.0)))
+
+		# 4. Outer buttress rib for grounded industrial silhouette
+		var buttress := create_chamfered_deck(1.10, 2.90, 4.10, 0.20)
+		st.append_from(buttress, 0, Transform3D(Basis(), Vector3(s * (hw + 1.65), -0.30, 0.0)))
+
+	return st.commit()
+
+
+static func create_crate_bands_mesh(size: float = 1.45) -> ArrayMesh:
+	# Amber energy core ring + slotted side vent strips for the armored supply pod
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var h: float = size * 0.5
-	return HumanoidMeshBuilder.build_loft([
-		{"y": 0.0, "rx": h * 0.86, "rz": h * 0.86},
-		{"y": size * 0.12, "rx": h * 1.05, "rz": h * 1.05},
-		{"y": size * 0.88, "rx": h * 1.05, "rz": h * 1.05},
-		{"y": size, "rx": h * 0.86, "rz": h * 0.86},
+	# Top holographic/energy core ring
+	var top_ring := create_chamfered_deck(size * 0.62, 0.12, size * 0.62, 0.08)
+	st.append_from(top_ring, 0, Transform3D(Basis(), Vector3(0.0, size * 0.96, 0.0)))
+	# Slotted side vent accent bars on X and Z faces
+	var vent_z := create_chamfered_deck(size * 0.56, 0.10, 0.08, 0.03)
+	var vent_x := create_chamfered_deck(0.08, 0.10, size * 0.56, 0.03)
+	for vy in [size * 0.38, size * 0.58]:
+		st.append_from(vent_z, 0, Transform3D(Basis(), Vector3(0.0, vy, h * 0.98)))
+		st.append_from(vent_z, 0, Transform3D(Basis(), Vector3(0.0, vy, -h * 0.98)))
+		st.append_from(vent_x, 0, Transform3D(Basis(), Vector3(h * 0.98, vy, 0.0)))
+		st.append_from(vent_x, 0, Transform3D(Basis(), Vector3(-h * 0.98, vy, 0.0)))
+	return st.commit()
+
+
+static func create_mystery_crate_mesh(size: float = 1.45) -> ArrayMesh:
+	# Futuristic armored supply pod / cyber-cache: beveled hull, corner shock bumpers, and armored cap
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h: float = size * 0.5
+	var body := HumanoidMeshBuilder.build_loft([
+		{"y": 0.0, "rx": h * 0.84, "rz": h * 0.84},
+		{"y": size * 0.14, "rx": h * 1.00, "rz": h * 1.00},
+		{"y": size * 0.82, "rx": h * 1.00, "rz": h * 1.00},
+		{"y": size * 0.94, "rx": h * 0.86, "rz": h * 0.86},
 	], 8, true, true)
+	st.append_from(body, 0, Transform3D.IDENTITY)
+
+	# 4 corner shock-absorber bumpers
+	var bumper := create_chamfered_deck(size * 0.22, size * 0.84, size * 0.22, 0.06)
+	var off: float = h * 0.86
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			st.append_from(bumper, 0, Transform3D(Basis(), Vector3(float(sx) * off, size * 0.48, float(sz) * off)))
+
+	# Base skid plate
+	var skid := create_chamfered_deck(size * 1.06, 0.12, size * 1.06, 0.06)
+	st.append_from(skid, 0, Transform3D(Basis(), Vector3(0.0, 0.06, 0.0)))
+	return st.commit()
 
 
 static func create_lightning_coin_mesh(radius: float = 0.48, thickness: float = 0.14) -> ArrayMesh:

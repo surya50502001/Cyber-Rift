@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, unshaded;
+render_mode cull_back, unshaded;
 
 // Animated holographic highway billboard shader with LED scanlines, neon border chaser, and subtle hologram pulse.
 

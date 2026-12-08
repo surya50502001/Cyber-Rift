@@ -15,14 +15,18 @@ var _player: PlayerController = null
 var _status_banner: String = ""
 var _mobile_balanced_preset: bool = false
 var _frame_ms_samples: PackedFloat32Array = PackedFloat32Array()
+var _sorted_samples: Array[float] = []
 var _sample_cursor: int = 0
+var _samples_filled: int = 0
+var _startup_frames_seen: int = 0
 const SAMPLE_WINDOW: int = 90
+const STARTUP_SKIP_FRAMES: int = 20
 
 
 func _ready() -> void:
 	_player = get_node_or_null(player_path) as PlayerController
 	_frame_ms_samples.resize(SAMPLE_WINDOW)
-	_frame_ms_samples.fill(16.67)
+	_frame_ms_samples.fill(0.0)
 	panel.visible = start_visible
 
 	# Auto-enable balanced mobile preset on touch web browsers for smooth mobile frame times
@@ -59,20 +63,33 @@ func set_status_banner(text: String) -> void:
 
 func _process(delta: float) -> void:
 	if delta > 0.0:
-		_frame_ms_samples[_sample_cursor] = delta * 1000.0
-		_sample_cursor = (_sample_cursor + 1) % SAMPLE_WINDOW
+		if _startup_frames_seen < STARTUP_SKIP_FRAMES:
+			_startup_frames_seen += 1
+		else:
+			_frame_ms_samples[_sample_cursor] = delta * 1000.0
+			_sample_cursor = (_sample_cursor + 1) % SAMPLE_WINDOW
+			_samples_filled = mini(_samples_filled + 1, SAMPLE_WINDOW)
 
 	if not panel.visible or _player == null:
 		return
 
 	var avg_ms: float = 0.0
-	var worst_ms: float = 0.0
-	for s: float in _frame_ms_samples:
-		avg_ms += s
-		worst_ms = maxf(worst_ms, s)
-	avg_ms /= float(SAMPLE_WINDOW)
+	var p99_ms: float = 0.0
+	if _samples_filled > 0:
+		_sorted_samples.resize(_samples_filled)
+		for i in range(_samples_filled):
+			var s: float = _frame_ms_samples[i]
+			avg_ms += s
+			_sorted_samples[i] = s
+		avg_ms /= float(_samples_filled)
+		_sorted_samples.sort()
+		var p99_idx: int = mini(_samples_filled - 1, int(floor(float(_samples_filled - 1) * 0.99)))
+		p99_ms = _sorted_samples[p99_idx]
+	else:
+		avg_ms = maxf(delta * 1000.0, 0.1)
+		p99_ms = avg_ms
 	var avg_fps: float = 1000.0 / maxf(avg_ms, 0.1)
-	var low_fps: float = 1000.0 / maxf(worst_ms, 0.1)
+	var low_fps: float = 1000.0 / maxf(p99_ms, 0.1)
 
 	var draw_calls: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	var primitives: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))

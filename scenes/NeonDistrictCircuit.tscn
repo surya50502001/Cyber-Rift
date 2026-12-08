@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/Player.tscn" id="1_player"]
 [ext_resource type="PackedScene" path="res://ui/HUD.tscn" id="2_hud"]
@@ -11,6 +11,9 @@
 [ext_resource type="Script" path="res://scripts/world/RaceManager.gd" id="9_race"]
 [ext_resource type="Shader" path="res://shaders/npr/npr_sky.gdshader" id="10_sky"]
 [ext_resource type="Script" path="res://ui/CameraSettingsPanel.gd" id="11_cam_settings"]
+[ext_resource type="Script" path="res://scripts/world/DystopianFoundationBuilder.gd" id="12_foundation"]
+[ext_resource type="Script" path="res://scripts/world/DystopianSkylineBuilder.gd" id="13_skyline"]
+[ext_resource type="Script" path="res://scripts/world/DystopianZoneBuilder.gd" id="14_zones"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sunset_sky"]
 shader = ExtResource("10_sky")
@@ -29,15 +32,16 @@ sky_material = SubResource("ShaderMaterial_sunset_sky")
 background_mode = 2
 sky = SubResource("Sky_sunset")
 ambient_light_source = 2
-ambient_light_color = Color(0.32, 0.28, 0.56, 1)
-ambient_light_energy = 0.42
+ambient_light_color = Color(0.4, 0.36, 0.56, 1)
+ambient_light_energy = 0.58
 tonemap_mode = 2
-glow_enabled = true
-glow_intensity = 0.48
-glow_bloom = 0.12
+glow_enabled = false
+glow_intensity = 0.26
+glow_bloom = 0.05
 fog_enabled = true
-fog_light_color = Color(0.34, 0.18, 0.44, 1)
-fog_density = 0.00045
+fog_light_color = Color(0.36, 0.21, 0.38, 1)
+fog_density = 0.0016
+fog_sky_affect = 0.32
 
 [node name="NeonDistrictCircuit" type="Node3D"]
 
@@ -47,14 +51,26 @@ environment = SubResource("Environment_sunset_circuit")
 [node name="SunLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.965926, -0.092296, 0.241845, 0, 0.93358, 0.358368, -0.258819, -0.346157, 0.901769, 0, 40, 0)
 light_color = Color(1, 0.72, 0.44, 1)
-light_energy = 0.98
+light_energy = 0.84
 shadow_enabled = true
+directional_shadow_mode = 0
+directional_shadow_max_distance = 65.0
 
 [node name="TrackSpline" type="Node3D" parent="."]
 script = ExtResource("5_spline")
 
 [node name="CircuitGeometry" type="Node3D" parent="."]
 script = ExtResource("6_circuit")
+spline_path = NodePath("../TrackSpline")
+
+[node name="DystopianFoundation" type="Node3D" parent="."]
+script = ExtResource("12_foundation")
+
+[node name="DystopianSkyline" type="Node3D" parent="."]
+script = ExtResource("13_skyline")
+
+[node name="DystopianZones" type="Node3D" parent="."]
+script = ExtResource("14_zones")
 spline_path = NodePath("../TrackSpline")
 
 [node name="HighwayAtmosphere" type="Node3D" parent="."]

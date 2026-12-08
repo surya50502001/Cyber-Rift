@@ -147,12 +147,12 @@ func spawn_slash_wave(origin: Vector3, forward_dir: Vector3) -> void:
 	torus.outer_radius = 2.15
 	wave.mesh = torus
 	wave.material_override = _mat_beam
+	add_child(wave)
 	wave.global_position = origin
 	var f_flat := Vector3(forward_dir.x, 0.0, forward_dir.z).normalized()
 	if f_flat.length_squared() > 0.01:
 		wave.global_basis = Basis.looking_at(f_flat, Vector3.UP)
 	wave.scale = Vector3(0.6, 0.2, 0.6)
-	add_child(wave)
 	_active_transient_meshes.append({
 		"node": wave,
 		"timer": 0.22,
@@ -168,9 +168,9 @@ func spawn_emp_dome(origin: Vector3, max_radius: float = 8.5) -> void:
 	sph.height = 2.0
 	dome.mesh = sph
 	dome.material_override = _mat_emp
+	add_child(dome)
 	dome.global_position = origin
 	dome.scale = Vector3.ONE * 0.8
-	add_child(dome)
 	_active_transient_meshes.append({
 		"node": dome,
 		"timer": 0.36,
